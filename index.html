@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rota Capixaba</title>
+<meta name="claude:search" content="Jogo tycoon de logística em português. O jogador aceita fretes saindo de Cariacica, compra veículos, faz alinhamento e contrata um gerente. Também chamado de logistics tycoon ou jogo de transportadora.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:wght@700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--card:#161e36;--card2:#1f2947;--line:#2c3961;--fg:#f2f5ff;--mut:#93a0c4;--hi:#ffc62e;--hi2:#b57d00;--ok:#3ee89a;--bad:#ff6b6b;--blue:#4aa8ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:500 15px/1.35 Barlow,system-ui,sans-serif;padding-left:16px;padding-right:16px;padding-block:10px 96px;-webkit-tap-highlight-color:transparent}
+main{max-width:520px;margin:0 auto}
+h1,.num,b.t{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:.02em}
+h1{margin:0;font-size:26px;font-weight:800;text-transform:uppercase;line-height:1}
+h1 span{color:var(--hi)}
+.hud{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.coin{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:5px 14px 5px 6px}
+.coin i{width:26px;height:26px;border-radius:50%;background:var(--hi);color:#3a2800;display:grid;place-items:center;font:800 13px Barlow,sans-serif;font-style:normal;box-shadow:inset 0 -3px 0 var(--hi2)}
+.num{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.xp{display:flex;align-items:center;gap:10px;margin:10px 0}
+.badge{width:40px;height:40px;flex:none;border-radius:12px;background:linear-gradient(#6fc0ff,#2670d8);display:grid;place-items:center;box-shadow:0 3px 0 #17468a}
+.xp .g{flex:1;min-width:0}
+.mut{color:var(--mut);font-size:13px}
+.bar{height:9px;background:#080c18;border-radius:9px;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#2ab871,var(--ok))}
+.cred{position:absolute;right:0;bottom:0;background:#fffc;color:#333;font-size:10px;padding:1px 6px}.cred a{color:#333}
+.map{margin-bottom:10px;position:relative;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#eceae4}
+.map svg{display:block;width:100%;height:auto}
+#msg{position:fixed;left:8px;right:8px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:5;text-align:center;pointer-events:none}
+#msg span{display:inline-block;background:var(--ok);color:#042c18;font-weight:700;border-radius:99px;padding:6px 14px;animation:pop 3s forwards}
+@keyframes pop{0%{opacity:0;transform:translateY(12px) scale(.9)}8%,85%{opacity:1;transform:none}100%{opacity:0}}
+h2{font:800 18px "Barlow Condensed",Barlow,sans-serif;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 8px}
+.card{display:flex;align-items:center;gap:12px;background:linear-gradient(var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
+.card .g{flex:1;min-width:0}
+b.t{font-size:19px;font-weight:700}
+.ico{width:52px;height:52px;flex:none;border-radius:14px;background:#0d1328;display:grid;place-items:center}
+.ico svg{width:42px;height:42px}
+.money{color:var(--ok)}
+.tag{display:inline-block;background:#0d1328;border-radius:6px;padding:1px 7px;font-size:12px;color:var(--mut);margin-right:4px}
+button{font:800 16px "Barlow Condensed",Barlow,sans-serif;text-transform:uppercase;letter-spacing:.04em;border:0;border-radius:12px;padding:10px 14px;background:var(--hi);color:#2b1d00;box-shadow:0 4px 0 var(--hi2);cursor:pointer;flex-shrink:0;margin-bottom:4px}
+button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--hi2)}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button.sec{background:#34436f;color:var(--fg);box-shadow:0 4px 0 #202a49}
+button:disabled{background:#28314f;color:#69759a;box-shadow:none;cursor:default}
+button.wide{width:100%}
+nav{position:fixed;left:0;right:0;bottom:0;background:#111830;border-top:1px solid var(--line);display:flex;justify-content:center;gap:6px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;max-width:170px;background:none;box-shadow:none;color:var(--mut);margin:0;padding:10px 4px}
+nav button[aria-selected=true]{background:var(--card2);color:var(--hi)}
+@media(prefers-reduced-motion:reduce){#msg span{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<div class="hud"><h1>Rota<br><span>Capixaba</span></h1><div class="coin"><i>R$</i><span class="num" id="money"></span></div></div>
+<div class="xp"><div class="badge num" id="level"></div><div class="g"><div class="mut" id="done"></div><div class="bar"><i id="xp"></i></div></div></div>
+<div id="msg" role="status"></div>
+<section id="s-jobs"><h2>Fretes</h2><div id="jobs"></div><button class="sec wide" data-a="novos">Buscar outros fretes · R$ 30</button></section>
+<section id="s-map" hidden><h2>Mapa</h2><div class="map"><svg id="map" viewBox="0 0 360 400" role="img" aria-label="Mapa das entregas"><g id="tiles"></g><g id="over"></g></svg><div class="cred" id="cred" hidden>© <a href="https://www.openstreetmap.org/copyright" target="_blank">colaboradores do OpenStreetMap</a></div></div><div id="track"></div></section>
+<section id="s-fleet" hidden><h2>Sua frota</h2><div id="fleet"></div></section>
+<section id="s-shop" hidden><h2>Loja</h2><div id="shop"></div><button class="sec wide" data-a="reset" id="reset">Recomeçar do zero</button></section>
+</main>
+<nav>
+<button data-a="tab" data-t="jobs">📦<br>Fretes</button>
+<button data-a="tab" data-t="map">🗺️<br>Mapa</button>
+<button data-a="tab" data-t="fleet">🚚<br>Frota</button>
+<button data-a="tab" data-t="shop">🛒<br>Loja</button>
+</nav>
+<script>
+const V=[
+ {n:"Moto",cap:1,price:2500,fuel:.15},
+ {n:"Van",cap:2,price:6000,fuel:.5},
+ {n:"Caminhão 3/4",cap:3,price:20000,fuel:.9},
+ {n:"Caminhão truck",cap:4,price:52000,fuel:1.4},
+ {n:"Carreta",cap:5,price:125000,fuel:2.2}];
+const C=[["Vitória",10,1],["Vila Velha",12,1],["Serra",25,1],["Guarapari",52,1],["Colatina",130,2],["Linhares",135,2],["Cachoeiro",135,2],["Campos (RJ)",300,3],["Belo Horizonte",520,3],["Rio de Janeiro",520,3],["São Paulo",960,4],["Salvador",1200,4]];
+const CARGA=["","Encomendas","Móveis","Bebidas","Material de construção","Contêiner"];
+const LV=[0,80,300,800,1800,3500,6500,11000];
+const REG=[0,1,2,4,6];
+const NIVEL=[1,2,3,5,7],NGER=4;
+const xpDe=(km,size)=>Math.round(10+Math.sqrt(km)*size);
+const GER=18000,KEY="rota-capixaba-v1";
+const $=id=>document.getElementById(id);
+const brl=v=>(v<0?"-":"")+"R$ "+Math.abs(Math.round(v)).toLocaleString("pt-BR");
+let S,confirmar=false;
+const level=()=>LV.filter(x=>S.xp>=x).length;
+const maxCap=()=>Math.max(...S.fleet.map(f=>V[f.t].cap));
+function job(cap){
+ const cs=C.filter(c=>REG[c[2]]<=level()),c=cs[Math.random()*cs.length|0];
+ const s=cap||1+(Math.random()*Math.min(5,maxCap()+1)|0);
+ return {id:S.next++,city:c[0],km:c[1],size:s,pay:Math.round(2*(80+c[1]*2.2)*Math.pow(s,1.35)*(.9+Math.random()*.3))};
+}
+function fill(){
+ S.jobs=S.jobs||[];
+ while(S.jobs.filter(j=>j.size<=maxCap()).length<3)S.jobs.push(job(1+(Math.random()*maxCap()|0)));
+ while(S.jobs.length<5)S.jobs.push(job());
+}
+function fresh(){S={money:1000,done:0,xp:0,next:1,ger:false,fleet:[{t:0,wear:0,trip:null}],jobs:[]};fill()}
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S||!S.fleet)fresh();if(S.xp===undefined)S.xp=S.done*20}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const cost=(f,j)=>Math.round(j.km*V[f.t].fuel*(f.wear>60?1.3:1));
+const fixCost=f=>Math.round(40+V[f.t].price*.008);
+const can=(f,j)=>!f.trip&&f.wear<100&&V[f.t].cap>=j.size;
+function send(i,id){
+ const f=S.fleet[i],k=S.jobs.findIndex(j=>j.id===id);
+ if(!f||k<0||!can(f,S.jobs[k]))return;
+ const j=S.jobs.splice(k,1)[0],dur=(30+Math.sqrt(j.km)*9)*1000;
+ f.trip={xp:xpDe(j.km,j.size),city:j.city,km:j.km,net:j.pay-cost(f,j),start:Date.now(),end:Date.now()+dur};
+ fill();
+}
+function fix(f){S.money-=fixCost(f);f.wear=0}
+function tick(){
+ let changed=false;
+ for(const f of S.fleet){
+  if(f.trip&&Date.now()>=f.trip.end){
+   const lv=level();
+   S.money+=f.trip.net;S.done++;S.xp+=f.trip.xp||xpDe(f.trip.km,1);
+   f.wear=Math.min(100,Math.round(f.wear+4+f.trip.km*.03));
+   const novo=[...V.filter((v,t)=>NIVEL[t]>lv&&NIVEL[t]<=level()).map(v=>v.n),...(lv<NGER&&level()>=NGER?["Gerente"]:[])];
+   toast(level()>lv?"⭐ Nível "+level()+"!"+(novo.length?" Liberado: "+novo.join(", "):""):"Entrega em "+f.trip.city+": +"+brl(f.trip.net)+" · +"+(f.trip.xp||xpDe(f.trip.km,1))+" XP");
+   f.trip=null;changed=true;
+  }
+ }
+ if(S.ger)S.fleet.forEach((f,i)=>{
+  if(f.trip)return;
+  if(f.wear>60&&S.money>=fixCost(f)){fix(f);changed=true}
+  const best=S.jobs.filter(j=>can(f,j)).sort((a,b)=>b.pay-a.pay)[0];
+  if(best){send(i,best.id);changed=true}
+ });
+ if(changed){save();render()}else bars();
+}
+const W=13536;
+const P=(lon,lat)=>[(lon+180)/360*W,(.5-Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))/(2*Math.PI))*W];
+const HUB=P(-40.42,-20.26);
+const line=a=>a.map(c=>P(...c));
+const serra=[-40.31,-20.12],fundao=[-40.41,-19.93],cach=[-41.11,-20.85],campos=[-41.33,-21.75],linh=[-40.07,-19.39],aracruz=[-40.27,-19.75],rio=[-43.2,-22.88];
+const sul=[[-40.55,-20.48],[-40.85,-20.75],cach];
+const ROTA={
+"Vitória":[[-40.31,-20.31]],"Vila Velha":[[-40.33,-20.3],[-40.29,-20.37]],"Serra":[serra],
+"Guarapari":[[-40.38,-20.42],[-40.5,-20.65]],
+"Colatina":[serra,fundao,[-40.39,-19.76],[-40.63,-19.54]],
+"Linhares":[serra,fundao,aracruz,linh],
+"Cachoeiro":sul,
+"Campos (RJ)":[...sul,[-41.35,-21.2],campos],
+"Belo Horizonte":[[-40.75,-20.36],[-41.3,-20.3],[-42.03,-20.26],[-42.9,-20.3],[-43.94,-19.92]],
+"Rio de Janeiro":[...sul,campos,[-41.8,-22.35],[-42.6,-22.7],rio],
+"São Paulo":[...sul,campos,[-41.8,-22.35],[-42.6,-22.7],rio,[-44.1,-22.5],[-45.2,-22.85],[-46.63,-23.55]],
+"Salvador":[serra,fundao,aracruz,linh,[-39.75,-18.7],[-39.6,-17.5],[-39.6,-15.8],[-39.35,-14.8],[-39.4,-13.5],[-38.5,-12.97]]};
+// Mapa real (OpenStreetMap) e rota pelas estradas (OSRM). Sem acesso, usa o mapa desenhado.
+let REAL=false,tileKey="";
+const RUAS={},pedido={};
+if(typeof Image!=="undefined"){const im=new Image();im.onload=()=>{REAL=true};im.src="https://tile.openstreetmap.org/4/6/9.png"}
+function buscaRota(n){
+ if(!REAL||pedido[n])return;pedido[n]=true;
+ const d=ROTA[n][ROTA[n].length-1];
+ fetch(`https://router.project-osrm.org/route/v1/driving/-40.42,-20.26;${d}?overview=full&geometries=geojson`).then(r=>r.json()).then(j=>{
+  const pts=line(j.routes[0].geometry.coordinates),out=[pts[0]];
+  for(const p of pts){const u=out[out.length-1];if(Math.hypot(p[0]-u[0],p[1]-u[1])>.04)out.push(p)}
+  out.push(pts[pts.length-1]);RUAS[n]=out;
+ }).catch(()=>{});
+}
+const route=n=>RUAS[n]||[HUB,...line(ROTA[n])];
+function drawTiles(vx,vy,vw){
+ const n=Math.max(4,Math.min(15,Math.round(Math.log2(W*360/(vw*256))))),t=W/2**n,out=[];
+ for(let x=Math.floor(vx/t);x<=Math.floor((vx+vw)/t);x++)for(let y=Math.floor(vy/t);y<=Math.floor((vy+vw/.9)/t);y++)out.push([x,y]);
+ const key=n+":"+out.join(";");
+ if(key===tileKey)return;tileKey=key;
+ $("tiles").innerHTML=out.map(([x,y])=>`<image href="https://tile.openstreetmap.org/${n}/${x}/${y}.png" x="${x*t}" y="${y*t}" width="${t*1.004}" height="${t*1.004}"/>`).join("");
+}
+const COSTA=line([[-37,-11],[-38,-12.6],[-38.5,-13],[-39,-13.9],[-39,-14.8],[-38.9,-15.9],[-39.1,-16.5],[-39.2,-17.7],[-39.7,-18.6],[-39.75,-19.2],[-39.8,-19.65],[-40.14,-19.95],[-40.25,-20.2],[-40.27,-20.32],[-40.3,-20.45],[-40.47,-20.68],[-40.8,-20.95],[-40.97,-21.3],[-41,-22],[-41.8,-22.4],[-41.98,-22.97],[-42.6,-22.95],[-43.2,-22.98],[-44,-23.05],[-44.7,-23.25],[-45.4,-23.8],[-46.3,-24],[-47,-24.35],[-48.5,-25.3]]);
+const DIVISAS=[
+[[-39.66,-18.35],[-40.6,-18],[-41,-18.9],[-41.2,-19.5],[-41.85,-20.2],[-41.75,-21],[-41.7,-21.2],[-40.97,-21.3]],
+[[-40.6,-18],[-40.2,-16.5],[-41.2,-15.7],[-43,-14.6],[-46,-14.8]],
+[[-41.7,-21.2],[-42.4,-21.8],[-43.6,-22.1],[-44.7,-22.4],[-45.8,-22.9],[-46.4,-22.4],[-47,-21.4],[-47.2,-20],[-48.5,-20]]].map(line);
+const UF=[["BAHIA",-41.5,-13.8],["MINAS GERAIS",-44.3,-18.4],["ES",-40.85,-19.15],["RJ",-42.4,-22.35],["SÃO PAULO",-47,-22.6]];
+let follow=null;
+const prog=f=>Math.min(1,(Date.now()-f.trip.start)/(f.trip.end-f.trip.start));
+const left=f=>{const t=Math.max(0,Math.ceil((f.trip.end-Date.now())/1000));return Math.floor(t/60)+":"+String(t%60).padStart(2,"0")};
+function at(pts,q){
+ const d=pts.slice(1).map((p,i)=>Math.hypot(p[0]-pts[i][0],p[1]-pts[i][1]));
+ let r=q*d.reduce((a,b)=>a+b,0),i=0;
+ while(i<d.length-1&&r>d[i])r-=d[i++];
+ const k=d[i]?r/d[i]:0;
+ return [pts[i][0]+(pts[i+1][0]-pts[i][0])*k,pts[i][1]+(pts[i+1][1]-pts[i][1])*k];
+}
+const pos=f=>{const q=prog(f);return at(route(f.trip.city),q<.5?q*2:2-q*2)};
+function box(pts,min){
+ const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+ const w=Math.max(min,(Math.max(...xs)-Math.min(...xs))*1.35,(Math.max(...ys)-Math.min(...ys))*.9*1.35);
+ return [(Math.max(...xs)+Math.min(...xs)-w)/2,(Math.max(...ys)+Math.min(...ys)-w/.9)/2,w];
+}
+const wheel=(x,r)=>`<circle cx="${x}" cy="35" r="${r}" fill="#0b1020" stroke="#c9d3f5" stroke-width="3"/>`;
+function icon(t){
+ const k="#ffc62e",c="#4aa8ff";
+ const art=[
+  `<path d="M13 34h11l8-13h4l3 13" fill="none" stroke="${k}" stroke-width="4" stroke-linejoin="round"/><path d="M30 17h8" stroke="#c9d3f5" stroke-width="3"/><rect x="8" y="19" width="14" height="11" rx="2" fill="${c}"/>${wheel(12,6)}${wheel(39,6)}`,
+  `<path d="M4 14h29l11 12v9H4z" fill="${k}"/><path d="M31 18h3l6 8h-9z" fill="#0b1020"/>${wheel(13,5)}${wheel(36,5)}`,
+  `<rect x="3" y="11" width="27" height="23" rx="3" fill="${c}"/><path d="M32 18h7l6 8v9H32z" fill="${k}"/>${wheel(12,5)}${wheel(38,5)}`,
+  `<rect x="2" y="8" width="30" height="26" rx="2" fill="#e6ebff"/><path d="M34 16h7l5 9v10H34z" fill="${k}"/>${wheel(9,5)}${wheel(21,5)}${wheel(39,5)}`,
+  `<rect x="1" y="9" width="32" height="21" rx="2" fill="#ff7a59"/><path d="M9 12v15M17 12v15M25 12v15" stroke="#b8432a" stroke-width="2"/><path d="M36 14h6l5 11v10H36z" fill="${k}"/>${wheel(7,4.5)}${wheel(17,4.5)}${wheel(40,4.5)}`];
+ return `<svg viewBox="0 0 48 44" aria-hidden="true">${art[t]}</svg>`;
+}
+function drawMap(){
+ const open=C.filter(c=>REG[c[2]]<=level());
+ const go=S.fleet.filter(f=>f.trip);
+ go.forEach(f=>buscaRota(f.trip.city));
+ const alvo=follow!==null&&S.fleet[follow]&&S.fleet[follow].trip?S.fleet[follow]:null;
+ let vx,vy,vw;
+ if(alvo){
+  const p=pos(alvo);vw=Math.min(30,Math.max(3,box(route(alvo.trip.city),1)[2]*.4));
+  vx=p[0]-vw/2;vy=p[1]-vw/.9/2;
+ }else [vx,vy,vw]=box([HUB,...(go.length?go.flatMap(f=>route(f.trip.city)):open.flatMap(c=>route(c[0])))],6);
+ const z=vw/360,d=a=>"M"+a.map(p=>p[0].toFixed(3)+" "+p[1].toFixed(3)).join("L");
+ const path=(a,c,w,extra="")=>`<path d="${d(a)}" fill="none" stroke="${c}" stroke-width="${w*z}" stroke-linejoin="round" stroke-linecap="round" ${extra}/>`;
+ const txt=(p,t,c,size)=>`<text x="${p[0]}" y="${p[1]}" text-anchor="middle" font-size="${size*z}" font-weight="700" fill="${c}" stroke="#fff" stroke-width="${3*z}" paint-order="stroke">${t}</text>`;
+ const bolha=(p,t,fundo,cor)=>{const w=(t.length*7.5+18)*z;return `<rect x="${p[0]-w/2}" y="${p[1]-34*z}" width="${w}" height="${23*z}" rx="${6*z}" fill="${fundo}"/><text x="${p[0]}" y="${p[1]-18*z}" text-anchor="middle" font-size="${13*z}" font-weight="700" fill="${cor}">${t}</text>`};
+ let h="";
+ $("cred").hidden=!REAL;
+ if(REAL)drawTiles(vx,vy,vw);
+ else{
+  h=`<rect x="${vx}" y="${vy}" width="${vw}" height="${vw/.9}" fill="#eceae4"/><path d="${d(COSTA)}L${P(-25,-30)}L${P(-25,-8)}Z" fill="#a9d3f0"/>`;
+  for(const l of DIVISAS)h+=path(l,"#b9b4aa",1.2,`stroke-dasharray="${5*z} ${4*z}"`);
+  for(const [n,lo,la] of UF)h+=txt(P(lo,la),n,"#8a857b",12);
+  for(const [n] of open)h+=path(route(n),"#cfcabf",7);
+  for(const [n] of open)h+=path(route(n),"#fff",4.5);
+ }
+ for(const f of go){const r=route(f.trip.city);h+=path(r,"#fff",8)+path(r,f===alvo||!alvo?"#111":"#888",4.5)}
+ h+=`<circle cx="${HUB[0]}" cy="${HUB[1]}" r="${7*z}" fill="#111" stroke="#fff" stroke-width="${3*z}"/>`+txt([HUB[0],HUB[1]+22*z],"Cariacica","#111",13);
+ for(const f of go){const r=route(f.trip.city),p=r[r.length-1];h+=`<rect x="${p[0]-6*z}" y="${p[1]-6*z}" width="${12*z}" height="${12*z}" fill="#111" stroke="#fff" stroke-width="${3*z}"/>`+bolha(p,f.trip.city,"#111","#fff")}
+ S.fleet.forEach((f,i)=>{
+  if(!f.trip)return;const p=pos(f),sel=f===alvo;
+  h+=`<circle cx="${p[0]}" cy="${p[1]}" r="${(sel?18:14)*z}" fill="#fff" stroke="${sel?"#ffc62e":"#111"}" stroke-width="${3*z}"/><text x="${p[0]}" y="${p[1]+6*z}" text-anchor="middle" font-size="${(sel?19:15)*z}">${["🛵","🚐","🚚","🚛","🚛"][f.t]}</text>`;
+  if(sel)h+=bolha([p[0],p[1]-8*z],left(f),"#ffc62e","#111");
+ });
+ $("map").setAttribute("viewBox",`${vx} ${vy} ${vw} ${vw/.9}`);
+ $("over").innerHTML=h;
+}
+function bars(){
+ S.fleet.forEach((f,i)=>{
+  if(!f.trip)return;
+  for(const k of ["","m"]){
+   const el=$(k+"p"+i);if(!el)continue;
+   el.style.width=prog(f)*100+"%";$(k+"t"+i).textContent=(prog(f)<.5?"Indo":"Voltando")+" · "+left(f);
+  }
+ });
+ if(tab==="map")drawMap();
+}
+function track(){
+ const go=S.fleet.map((f,i)=>[f,i]).filter(([f])=>f.trip);
+ if(follow!==null&&!(S.fleet[follow]&&S.fleet[follow].trip))follow=null;
+ $("track").innerHTML=go.length?go.map(([f,i])=>`<div class="card"><div class="ico">${icon(f.t)}</div><div class="g"><b class="t">${f.trip.city}</b><div class="mut" id="mt${i}"></div><div class="bar"><i id="mp${i}"></i></div></div><button class="${follow===i?"":"sec"}" data-a="follow" data-i="${i}">${follow===i?"Ver tudo":"Seguir"}</button></div>`).join(""):'<div class="mut">Nenhuma entrega na estrada. Envie um frete para acompanhar aqui.</div>';
+}
+function toast(t){$("msg").innerHTML="<span>"+t+"</span>"}
+let tab="jobs";
+function render(){
+ const l=level();
+ $("money").textContent=brl(S.money).replace("R$ ","");$("level").textContent=l;
+ const next=LV[l];
+ $("done").textContent=next?`Nível ${l} · ${S.xp}/${next} XP`:`Nível máximo · ${S.xp} XP`;
+ $("xp").style.width=next?(S.xp-LV[l-1])/(next-LV[l-1])*100+"%":"100%";
+ for(const t of ["jobs","map","fleet","shop"])$("s-"+t).hidden=t!==tab;
+ document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===tab));
+ $("fleet").innerHTML=S.fleet.map((f,i)=>{
+  const v=V[f.t];
+  const info=f.trip?`<div class="mut">${f.trip.city} · <span id="t${i}"></span></div><div class="bar"><i id="p${i}"></i></div>`
+   :`<div class="mut">${f.wear>=100?"⚠️ Parado: precisa alinhar":f.wear>60?"⚠️ Desalinhado: gasta mais":"Disponível"} · pneus ${100-f.wear}%</div>`;
+  return `<div class="card"><div class="ico">${icon(f.t)}</div><div class="g"><b class="t">${v.n}</b>${info}</div>${!f.trip&&f.wear>0?`<button class="sec" data-a="fix" data-i="${i}">Alinhar<br>${brl(fixCost(f))}</button>`:""}</div>`;
+ }).join("");
+ $("jobs").innerHTML=S.jobs.map(j=>{
+  const i=S.fleet.map((f,i)=>i).filter(i=>can(S.fleet[i],j)).sort((a,b)=>V[S.fleet[a].t].cap-V[S.fleet[b].t].cap)[0];
+  const f=S.fleet[i];
+  const txt=f?"Enviar":j.size>maxCap()?"🔒":"Aguarde";
+  return `<div class="card"><div class="ico">${icon(j.size-1)}</div><div class="g"><b class="t">${j.city}</b><div><span class="tag">${j.km} km</span><span class="tag">${CARGA[j.size]}</span></div><b class="t money">${brl(j.pay)}</b> <span class="tag">+${xpDe(j.km,j.size)} XP</span>${f?` <span class="mut">lucro ${brl(j.pay-cost(f,j))}</span>`:""}</div><button data-a="send" data-i="${f?i:-1}" data-j="${j.id}" ${f?"":"disabled"}>${txt}</button></div>`;
+ }).join("");
+ $("shop").innerHTML=V.map((v,t)=>`<div class="card"><div class="ico">${icon(t)}</div><div class="g"><b class="t">${v.n}</b><div class="mut">Carga ${v.cap} · requer nível ${NIVEL[t]}</div><b class="t money">${brl(v.price)}</b></div><button data-a="buy" data-i="${t}" ${S.money<v.price||level()<NIVEL[t]?"disabled":""}>${level()<NIVEL[t]?"🔒 Nv "+NIVEL[t]:S.money<v.price?"Falta grana":"Comprar"}</button></div>`).join("")
+  +`<div class="card"><div class="ico" style="font-size:28px">👔</div><div class="g"><b class="t">Gerente</b><div class="mut">Envia e alinha sozinho · nível ${NGER}</div><b class="t money">${brl(GER)}</b></div><button data-a="ger" ${S.ger||S.money<GER||level()<NGER?"disabled":""}>${S.ger?"Ativo":level()<NGER?"🔒 Nv "+NGER:"Contratar"}</button></div>`;
+ $("reset").textContent=confirmar?"Toque de novo para apagar tudo":"Recomeçar do zero";
+ track();bars();
+}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button[data-a]");if(!b)return;
+ const a=b.dataset.a,i=+b.dataset.i;
+ if(a!=="reset")confirmar=false;
+ if(a==="tab")tab=b.dataset.t;
+ if(a==="follow")follow=follow===i?null:i;
+ if(a==="send")send(i,+b.dataset.j);
+ if(a==="fix"&&!S.fleet[i].trip)fix(S.fleet[i]);
+ if(a==="buy"&&S.money>=V[i].price&&level()>=NIVEL[i]){S.money-=V[i].price;S.fleet.push({t:i,wear:0,trip:null});fill();toast(V[i].n+" entrou na frota!")}
+ if(a==="ger"&&!S.ger&&S.money>=GER&&level()>=NGER){S.money-=GER;S.ger=true}
+ if(a==="novos"){S.money-=30;S.jobs=[];fill()}
+ if(a==="reset"){if(confirmar){fresh();confirmar=false;toast("Jogo reiniciado")}else confirmar=true}
+ save();render();
+});
+load();fill();render();setInterval(tick,250);
+</script>
+</body>
+</html>
