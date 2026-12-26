@@ -124,6 +124,21 @@ input,select{background:var(--card);color:var(--fg)}
 .atalhos{position:absolute;left:8px;bottom:20px;display:flex;gap:6px}.atalhos button{padding:7px 10px;box-shadow:0 2px 6px #0005}
 .map.full{position:fixed;inset:0;z-index:20;border-radius:0;margin:0}.map.full #map{height:100%}
 .map.full .ctrl{top:calc(8px + env(safe-area-inset-top,0px))}.map.full .atalhos{bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+.abas{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:6px;background:var(--card);padding:5px;border-radius:14px;border:1px solid var(--line)}
+.abas button{border:0;padding:11px 2px}
+.resumo{display:flex;align-items:center;gap:10px;margin:10px 0;padding:14px;border-radius:14px;background:linear-gradient(135deg,#1d4f9c,#142f60)}
+.resumo .g{flex:1}.resumo b{display:block;font-size:20px}.resumo span{font-size:12px;color:#c3d3f5}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}.chips button{border-radius:99px;white-space:nowrap}
+.carga{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px}
+.carga.top{border-color:var(--hi)}.selo{display:inline-block;background:var(--hi);color:#1b1500;font-size:11px;font-weight:700;border-radius:99px;padding:2px 10px;margin-bottom:8px}
+.linha{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.rota{display:grid;grid-template-columns:12px 1fr;column-gap:10px;align-items:center;margin:10px 0}
+.rota i{width:11px;height:11px;border-radius:50%;border:3px solid #6ea8ff}.rota i.fim{border-color:var(--ok);border-radius:2px}
+.rota em{grid-column:2;font-style:normal;font-size:12px;color:var(--mut);padding:3px 0}
+.valores{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}.valores div{background:#0f1a30;border-radius:10px;padding:8px;min-width:0}
+.valores small{display:block;color:var(--mut);font-size:11px}.valores b{font-size:14px;white-space:nowrap}
+.botoes{display:flex;gap:8px}.botoes button{padding:12px}.botoes button:last-child{flex:1}
+.vazio{text-align:center;background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:28px 16px;margin-top:10px}.vazio p{color:var(--mut)}
 </style>
 </head>
 <body>
@@ -138,7 +153,7 @@ input,select{background:var(--card);color:var(--fg)}
 <section id="s-fin" hidden><h2>Administrativo</h2><div id="fin"></div></section>
 <section id="s-ofi" hidden><h2>Oficina diesel</h2><div id="ofi"></div></section>
 <section id="s-home" hidden><div id="home"></div></section>
-<section id="s-jobs"><h2>Pedidos de frete</h2><div id="jobs"></div><p class="mut">Novos pedidos chegam com o tempo, de acordo com os caminhões da sua frota.</p></section>
+<section id="s-jobs"><div id="jobs"></div></section>
 <section id="s-map" hidden><h2>Mapa</h2><div class="map" id="mapbox"><svg id="map" viewBox="0 0 360 400" role="img" aria-label="Mapa interativo"><g id="tiles"></g><g id="over"></g></svg><div class="ctrl"><button data-a="zoom" data-i="1" aria-label="Aproximar">+</button><button data-a="zoom" data-i="-1" aria-label="Afastar">−</button><button data-a="full" id="full">Tela cheia</button></div><div class="atalhos"><button data-a="ver" data-t="sede">Sede</button><button data-a="ver" data-t="auto">Frota</button><button data-a="ver" data-t="br">Brasil</button><button data-a="ver" data-t="mundo">Mundo</button></div><div class="cred" id="cred" hidden>© <a href="https://www.openstreetmap.org/copyright" target="_blank">colaboradores do OpenStreetMap</a></div></div><p class="mut">Arraste para mover e use dois dedos para aproximar. Os nomes de cidades e países aparecem com internet.</p><div id="track"></div></section>
 <section id="s-fleet" hidden><h2>Frota</h2><button class="wide" data-a="tab" data-t="shop">Comprar caminhões</button><div id="fleet"></div></section>
 <section id="s-shop" hidden><h2>Aquisição de veículos</h2><div id="shop"></div><button class="sec wide" data-a="reset" id="reset">Encerrar empresa e recomeçar</button></section>
@@ -213,11 +228,29 @@ function novoPedido(f){
  return {id:S.next++,placa:f.placa,cli:sorteia(CLIENTES),city:c[0],km:c[1],size:cap,ton,carga:sorteia(MERCADORIA[cap-1]),
   pay:Math.round(1.25*(700+c[1]*2.2)*Math.pow(cap,1.25)*(.9+.2*(ton-a)/(b-a))*(.95+Math.random()*.1))};
 }
-const pedidosDe=f=>S.jobs.filter(j=>j.placa===f.placa);
+const pedidosDe=f=>S.jobs.filter(j=>j.placa===f.placa&&!j.intl&&!j.ct);
+const podeFora=f=>level()>=3&&V[f.t].ano>=2005;
+function pedidoFora(f){
+ const k=sorteia(Object.keys(CIDADES).filter(fora)),km=distancia(S.sede,k),j=novoPedido(f);
+ return {...j,intl:true,city:k,km,pay:Math.round(j.pay*(700+km*2.2)/(700+j.km*2.2)*1.35)};
+}
+function ofertaContrato(f){
+ const j=novoPedido(f),total=3+(Math.random()*3|0);
+ return {...j,total,feitas:0,bonus:Math.round(j.pay*total*.3/100)*100};
+}
 function fill(){
  if(!C.length)return;
- S.jobs=(S.jobs||[]).filter(j=>S.fleet.some(f=>f.placa===j.placa));
- for(const f of S.fleet)while(pedidosDe(f).length<2)S.jobs.push(novoPedido(f));
+ const tem=p=>S.fleet.some(f=>f.placa===p);
+ S.jobs=(S.jobs||[]).filter(j=>tem(j.placa));
+ S.ofertas=(S.ofertas||[]).filter(o=>tem(o.placa));
+ if(S.contrato&&!tem(S.contrato.placa))S.contrato=null;
+ for(const f of S.fleet){
+  while(pedidosDe(f).length<2)S.jobs.push(novoPedido(f));
+  if(podeFora(f)&&!S.jobs.some(j=>j.intl&&j.placa===f.placa))S.jobs.push(pedidoFora(f));
+  if(!S.ofertas.some(o=>o.placa===f.placa))S.ofertas.push(ofertaContrato(f));
+ }
+ const c=S.contrato;
+ if(c&&!S.jobs.some(j=>j.ct)&&!S.fleet.some(f=>f.trip&&f.trip.ct))S.jobs.unshift({...c,id:S.next++,ct:true});
 }
 function fresh(){S={v:4,empresa:"",oficina:false,log:[],receita:0,despesa:0,cor:0,money:3000,done:0,xp:0,next:1,ger:false,fleet:[{placa:placa(),t:0,wear:0,trip:null}],jobs:[]};fill()}
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S||!S.fleet)fresh();if(!S.v||S.v<3){const de=[0,1,3,4,6];if(S.empresa)S.fleet.forEach(f=>f.t=de[f.t]??0);S.jobs=[];S.v=3}if(S.v<4){const de=[0,1,4,7,10,12,15,18];S.fleet.forEach(f=>f.t=de[f.t]??0);S.jobs=[];S.v=4}S.log=S.log||[];S.mes=S.mes||zero(1);S.estoque=S.estoque||{alin:0,oleo:0,freio:0,pneu:0};S.hist=S.hist||[];S.receita=S.receita||0;S.despesa=S.despesa||0;S.fleet.forEach(f=>f.placa=f.placa||placa())}
@@ -237,7 +270,7 @@ function send(i,id){
  const f=S.fleet[i],k=S.jobs.findIndex(j=>j.id===id);
  if(!f||k<0||!can(f,S.jobs[k]))return;
  const j=S.jobs.splice(k,1)[0],dur=duracao(f.t,j.km)*1000;
- f.trip={ev:imprevisto(f,j),xp:xpDe(j.km,j.size),city:j.city,km:j.km,pay:frete(f,j),fuel:cost(f,j),net:frete(f,j)-cost(f,j),start:Date.now(),end:Date.now()+dur};
+ f.trip={ct:j.ct,ev:imprevisto(f,j),xp:xpDe(j.km,j.size),city:j.city,km:j.km,pay:frete(f,j),fuel:cost(f,j),net:frete(f,j)-cost(f,j),start:Date.now(),end:Date.now()+dur};
  fill();
 }
 const PECAS={alin:["Alinhamento e balanceamento","Contrapesos",60],oleo:["Óleo e filtros","Óleo 15W40 e filtros",220],freio:["Freios","Lonas e pastilhas",380],pneu:["Pneus","Pneus recapados",800]};
@@ -273,7 +306,11 @@ function tick(){
    if(Math.random()<V[f.t].quebra){const k=["oleo","freio","pneu"][Math.random()*3|0];f[k]=Math.max(0,f[k]-30);quebrou=V[f.t].n+" quebrou peça: "+PECAS[k][0]+". "}
    const novo=[...V.filter((v,t)=>NIVEL[t]>lv&&NIVEL[t]<=level()).map(v=>v.n),...(lv<NGER&&level()>=NGER?["Gerente"]:[])];
    toast(quebrou+(level()>lv?"Sua empresa agora é: "+FASE[level()-1]+"!"+(novo.length>2?" "+novo.length+" novidades liberadas na aba Compras":novo.length?" Liberado: "+novo.join(", "):""):(ev.n?ev.n+" (-"+brl(ev.c)+") · ":"")+"Entrega em "+f.trip.city+": "+brl(ganho-pedagio(f.trip.km)-Math.round((f.trip.pay||f.trip.net)*IMPOSTO))+" · +"+(f.trip.xp||xpDe(f.trip.km,1))+" XP"));
-   f.trip=null;changed=true;
+   if(f.trip.ct&&S.contrato){
+    const c=S.contrato;c.feitas++;
+    if(c.feitas>=c.total){S.money+=c.bonus;lanca("Bônus de contrato · "+c.cli,c.bonus,"bruto");toast("Contrato concluído! Bônus de "+brl(c.bonus));S.contrato=null}
+   }
+   f.trip=null;fill();changed=true;
    if(S.mes.entregas>=metaMes()){const m=fechaMes();toast("Mês "+m.n+" fechado · resultado "+brl(lucroDe(m)))}
   }
  }
@@ -322,8 +359,14 @@ RR:Boa Vista,2.82,-60.67;Rorainópolis,0.94,-60.44
 SC:Florianópolis,-27.59,-48.55;Joinville,-26.30,-48.85;Chapecó,-27.10,-52.62
 SP:São Paulo,-23.55,-46.63;Campinas,-22.91,-47.06;Santos,-23.96,-46.33;Ribeirão Preto,-21.18,-47.81;São José do Rio Preto,-20.82,-49.38
 SE:Aracaju,-10.91,-37.07;Itabaiana,-10.69,-37.43
-TO:Palmas,-10.18,-48.33;Araguaína,-7.19,-48.21`.split("\n").forEach(l=>{const [uf,cs]=l.split(":");for(const c of cs.split(";")){const [n,la,lo]=c.split(",");CIDADES[n+"/"+uf]=[+lo,+la]}});
-const UFS=[...new Set(Object.keys(CIDADES).map(k=>k.split("/")[1]))].sort();
+TO:Palmas,-10.18,-48.33;Araguaína,-7.19,-48.21
+AR:Buenos Aires,-34.60,-58.38;Córdoba,-31.42,-64.18;Rosario,-32.95,-60.65
+UY:Montevidéu,-34.90,-56.19
+PY:Assunção,-25.28,-57.63;Ciudad del Este,-25.51,-54.61
+CL:Santiago,-33.45,-70.67
+BO:Santa Cruz de la Sierra,-17.78,-63.18`.split("\n").forEach(l=>{const [uf,cs]=l.split(":");for(const c of cs.split(";")){const [n,la,lo]=c.split(",");CIDADES[n+"/"+uf]=[+lo,+la]}});
+const EXT=["AR","UY","PY","CL","BO"],fora=k=>EXT.includes(k.split("/")[1]);
+const UFS=[...new Set(Object.keys(CIDADES).map(k=>k.split("/")[1]))].filter(u=>!EXT.includes(u)).sort();
 const cidadesDe=uf=>Object.keys(CIDADES).filter(k=>k.endsWith("/"+uf)).map(k=>k.split("/")[0]);
 // distância por estrada estimada: linha reta + 25%
 function distancia(a,b){
@@ -333,7 +376,7 @@ function distancia(a,b){
 }
 function setSede(k){
  HUB=P(...CIDADES[k]);
- C=Object.keys(CIDADES).filter(n=>n!==k).map(n=>[n,distancia(k,n)]);
+ C=Object.keys(CIDADES).filter(n=>n!==k&&!fora(n)).map(n=>[n,distancia(k,n)]);
  for(const n in RUAS)delete RUAS[n];for(const n in pedido)delete pedido[n];
 }
 // Mapa real (OpenStreetMap) e rota pelas estradas (OSRM). Sem acesso, usa o mapa desenhado.
@@ -484,6 +527,39 @@ let tab="home",sub="resumo";
 const NOMES={bruto:"Faturamento bruto",imp:"Impostos sobre frete",comb:"Combustível",ped:"Pedágios",manut:"Manutenção e alinhamento",ocorr:"Ocorrências na estrada",sal:"Salários",sede:"Sede e estrutura",seg:"Seguro da frota",adm:"Despesas administrativas"};
 const val=(v,neg)=>`<span class="${v<0||neg&&v?"neg":""}">${neg&&v?"-":""}${brl(v)}</span>`;
 const kpi=(t,v,c="")=>`<div class="kpi"><span class="mut">${t}</span><b class="${c}">${v}</b></div>`;
+let modo="br",filtro="mim",ordem=0;
+const ORDENS=[["Maior lucro",(f,j)=>-liquido(f,j)],["Rende mais por minuto",(f,j)=>-liquido(f,j)/duracao(f.t,j.km)],["Entrega mais rápida",(f,j)=>duracao(f.t,j.km)],["Mais perto",(f,j)=>j.km]];
+const dono=j=>S.fleet.findIndex(f=>f.placa===j.placa);
+function cartaoCarga(j,i,top,contrato){
+ const f=S.fleet[i],v=V[f.t],lucro=liquido(f,j),min=Math.round(lucro/(duracao(f.t,j.km)/60)),ok=contrato?!S.contrato:can(f,j);
+ const motivo=f.trip?"Em viagem":ocupado(f)?"Na oficina":pior(f)<=0?"Sem condição":"Aguarde";
+ return `<div class="carga${top?" top":""}">${top?'<div class="selo">Melhor por minuto</div>':""}
+ <div class="linha"><span class="mut">${j.cli}</span><span class="tag">${j.ct?"Contrato "+(j.feitas+1)+"/"+j.total:contrato?j.total+" viagens":j.intl?"Internacional":j.carga}</span></div>
+ <div class="rota"><i></i><b class="t">${S.sede.split("/")[0]}</b><em>${j.km.toLocaleString("pt-BR")} km · ${tempo(duracao(f.t,j.km))}</em><i class="fim"></i><b class="t">${j.city}</b></div>
+ <div class="mut">${j.carga} · ${j.ton} t · ${v.n} <span class="tag">${f.placa}</span></div>
+ <div class="valores"><div><small>Frete</small><b>${brl(frete(f,j))}</b></div><div><small>Lucro</small><b class="${lucro<0?"neg":"pos"}">${brl(lucro)}</b></div><div><small>${contrato?"Bônus final":"Por minuto"}</small><b>${brl(contrato?j.bonus:min)}</b></div></div>
+ <div class="botoes">${contrato?`<button data-a="assinar" data-j="${j.id}" ${ok?"":"disabled"}>${ok?"Assinar contrato":"Termine o contrato atual"}</button>`
+  :`<button class="sec" data-a="${j.ct?"cancelar":"recusar"}" data-j="${j.id}">${j.ct?"Cancelar":"Recusar"}</button><button data-a="send" data-i="${i}" data-j="${j.id}" ${ok?"":"disabled"}>${ok?"Aceitar carga":motivo}</button>`}</div></div>`;
+}
+function cargas(){
+ const contrato=modo==="ct",base=(contrato?S.ofertas:S.jobs.filter(j=>modo==="int"?j.intl:!j.intl)).filter(j=>dono(j)>=0);
+ let lista=base.filter(j=>{const f=S.fleet[dono(j)];return filtro==="todos"?true:filtro==="mim"?!f.trip&&!ocupado(f)&&pior(f)>0:j.placa===filtro});
+ const F=j=>S.fleet[dono(j)];
+ lista.sort((a,b)=>(b.ct?1:0)-(a.ct?1:0)||ORDENS[ordem][1](F(a),a)-ORDENS[ordem][1](F(b),b));
+ const melhor=!contrato&&lista.filter(j=>can(F(j),j)).sort((a,b)=>ORDENS[1][1](F(a),a)-ORDENS[1][1](F(b),b))[0];
+ const livres=S.fleet.filter(f=>!f.trip&&!ocupado(f)&&pior(f)>0).length,c=S.contrato;
+ let h=`<div class="abas">${[["br","Brasil"],["int","Internacional"],["ct","Contratos"]].map(([k,n])=>`<button class="${modo===k?"":"sec"}" data-a="modo" data-t="${k}">${n}</button>`).join("")}</div>
+ <div class="resumo"><div class="g"><b>${lista.length} ${contrato?(lista.length===1?"contrato":"contratos"):(lista.length===1?"carga":"cargas")}</b><span>${livres} de ${S.fleet.length} ${S.fleet.length===1?"caminhão livre":"caminhões livres"}</span></div><button data-a="atualizar">Atualizar · R$ 100</button></div>
+ <div class="chips">${[["mim","Para mim"],["todos","Todas"],...S.fleet.map(f=>[f.placa,f.placa])].map(([k,n])=>`<button class="${filtro===k?"":"sec"}" data-a="filtro" data-t="${k}">${n}</button>`).join("")}</div>
+ <button class="sec wide" data-a="ordem">Ordenar: ${ORDENS[ordem][0]}</button>`;
+ if(c&&contrato)h+=`<div class="card"><div class="g"><b class="t">Contrato ativo · ${c.cli}</b><div class="mut">${c.city} · ${c.feitas} de ${c.total} viagens · bônus ${brl(c.bonus)}</div><div class="bar"><i style="width:${c.feitas/c.total*100}%"></i></div></div></div>`;
+ if(modo==="int"&&!S.fleet.some(podeFora))h+=`<div class="vazio"><b>Frete internacional bloqueado</b><p>Chegue ao nível 3 e tenha um caminhão de 2005 ou mais novo para rodar no Mercosul.</p></div>`;
+ else if(!lista.length){
+  const volta=Math.min(...S.fleet.map(f=>f.trip?f.trip.end:ocupado(f)?f.ate:Infinity));
+  h+=`<div class="vazio"><b>${livres?"Nenhuma carga neste filtro":"Todos os caminhões estão ocupados"}</b><p>${volta<Infinity?"O próximo fica livre em "+tempo(Math.max(0,Math.ceil((volta-Date.now())/1000))):"Confira a oficina ou mude o filtro."}</p><button class="sec" data-a="filtro" data-t="todos">Ver todas mesmo assim</button></div>`;
+ }else h+=lista.map(j=>cartaoCarga(j,dono(j),melhor===j,contrato)).join("");
+ $("jobs").innerHTML=h;
+}
 function resumo(){
  const l=level(),m=S.mes,rua=S.fleet.map((f,i)=>[f,i]).filter(([f])=>f.trip),livres=S.fleet.filter(f=>!f.trip&&!ocupado(f)&&pior(f)>0).length,r=lucroDe(m);
  const card=(t,v,d,c="")=>`<div class="kpi"><span class="mut">${t}</span><b class="${c}">${v}</b><span class="mut">${d}</span></div>`;
@@ -546,10 +622,7 @@ function render(){
    :`<div class="mut">${pior(f)<=0?"Parado: precisa de manutenção":pior(f)<30?"Manutenção urgente":"Disponível"} · condição ${pior(f)}%</div>`;
   return `<div class="card"><div class="ico">${icon(V[f.t].ic)}</div><div class="g"><b class="t">${v.n}</b> <span class="tag">${f.placa}</span><div class="mut">${v.ano} · ${v.tipo}</div>${info}${!f.trip&&!ocupado(f)&&S.fleet.length>1?`<button class="sec" data-a="vender" data-i="${i}">${vender===i?"Confirmar":"Vender"} ${brl(v.price*.6)}</button>`:""}</div>${!f.trip&&pior(f)<100?`<button class="sec" data-a="tab" data-t="ofi">Oficina</button>`:""}</div>`;
  }).join("");
- $("jobs").innerHTML=S.fleet.map((f,i)=>{
-  const v=V[f.t],estado=f.trip?"Em viagem":ocupado(f)?"Em manutenção":pior(f)<=0?"Precisa de manutenção":"Disponível";
-  return `<div class="grupo"><b>${v.n}</b> <span class="tag">${f.placa}</span><span class="mut">${estado}</span></div>`+pedidosDe(f).map(j=>`<div class="card"><div class="g"><div class="mut">Pedido ${String(j.id).padStart(5,"0")} · ${j.cli}</div><b class="t">${S.sede.split("/")[0]} → ${j.city}</b><div><span class="tag">${j.km} km</span><span class="tag">${j.carga} · ${j.ton} t</span><span class="tag">Tempo ${tempo(duracao(f.t,j.km))}</span></div><b class="t money">${brl(frete(f,j))}</b> <span class="tag">+${xpDe(j.km,j.size)} XP</span><div class="mut">Lucro estimado ${brl(liquido(f,j))}</div></div><div class="acoes"><button data-a="send" data-i="${i}" data-j="${j.id}" ${can(f,j)?"":"disabled"}>Aceitar</button><button class="sec" data-a="recusar" data-j="${j.id}">Recusar</button></div></div>`).join("");
- }).join("");
+ cargas();
  const cheia=S.fleet.length>=VAGAS[l-1];
  $("shop").innerHTML=`<div class="subs">${ERAS.map(([k,n])=>`<button class="${loja===k?"":"sec"}" data-a="era" data-t="${k}">${n}</button>`).join("")}</div>`+V.map((v,t)=>era(v)!==loja?"":`<div class="card"><div class="ico">${icon(v.ic)}</div><div class="g"><b class="t">${v.n}</b><div class="mut">${v.ano} · ${v.tipo} · carga ${v.cap} · nível ${NIVEL[t]}</div><div><span class="tag">Frete +${Math.round((v.bonus-1)*100)}%</span><span class="tag">${v.fuel.toFixed(2).replace(".",",")} R$/km</span><span class="tag">Desgaste ${v.desg>1.2?"alto":v.desg>.75?"médio":"baixo"}</span><span class="tag">Oficina ${tempo(v.serv)}</span><span class="tag">Viagem a BH ${tempo(duracao(t,520))}</span></div><b class="t money">${brl(v.price)}</b></div><button data-a="buy" data-i="${t}" ${S.money<v.price||level()<NIVEL[t]||cheia?"disabled":""}>${level()<NIVEL[t]?"Nível "+NIVEL[t]:cheia?"Frota cheia":S.money<v.price?"Sem saldo":"Comprar"}</button></div>`).join("")
   +`<div class="card"><div class="ico" style="color:#fff;font-weight:700">GL</div><div class="g"><b class="t">Gerente de logística</b><div class="mut">Despacha e alinha a frota · nível ${NGER}</div><b class="t money">${brl(GER)}</b></div><button data-a="ger" ${S.ger||S.money<GER||level()<NGER?"disabled":""}>${S.ger?"Ativo":level()<NGER?"Nível "+NGER:"Contratar"}</button></div>`;
@@ -566,6 +639,12 @@ document.addEventListener("click",e=>{
  if(a==="vender"){const f=S.fleet[i];if(vender===i&&f&&!f.trip&&!ocupado(f)&&S.fleet.length>1){S.money+=Math.round(V[f.t].price*.6);lanca("Venda · "+f.placa,Math.round(V[f.t].price*.6),"inv");S.fleet.splice(i,1);vender=-1;follow=null;S.jobs=[];fill()}else vender=i}else vender=-1;
  if(a==="tab")tab=b.dataset.t;
  if(a==="sub")sub=b.dataset.t;
+ if(a==="modo")modo=b.dataset.t;
+ if(a==="filtro")filtro=b.dataset.t;
+ if(a==="ordem")ordem=(ordem+1)%ORDENS.length;
+ if(a==="atualizar"){S.money-=100;lanca("Consulta de cargas",-100,"adm");if(modo==="ct")S.ofertas=[];else S.jobs=S.jobs.filter(j=>j.ct||(modo==="int")!==!!j.intl);fill()}
+ if(a==="assinar"&&!S.contrato){const o=S.ofertas.find(o=>o.id===+b.dataset.j);if(o){S.contrato={...o};S.ofertas=S.ofertas.filter(x=>x!==o);S.jobs=S.jobs.filter(j=>!j.ct);fill();modo="br";filtro="todos";toast("Contrato assinado")}}
+ if(a==="cancelar"){S.contrato=null;S.jobs=S.jobs.filter(j=>!j.ct);toast("Contrato cancelado")}
  if(a==="recusar"){S.jobs=S.jobs.filter(j=>j.id!==+b.dataset.j);S.prox=Date.now()+8000;fill()}
  if(a==="era")loja=b.dataset.t;
  if(a==="montar"&&!S.oficina&&S.money>=OFI&&level()>=OFN){S.money-=OFI;S.oficina=true;lanca("Montagem da oficina diesel",-OFI,"inv");toast("Oficina diesel montada")}
