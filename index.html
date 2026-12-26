@@ -163,6 +163,25 @@ nav{gap:4px}nav button{max-width:110px;font-size:12px;white-space:nowrap}
 #folha[hidden]{display:none}
 #folha>div{background:var(--card);border:1px solid var(--line);border-radius:20px 20px 0 0;width:100%;max-width:520px;max-height:85vh;overflow:auto;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px))}
 #folha input{background:var(--bg)}#folha li{margin-bottom:8px}
+/* cabeçalho compacto e aba Cargas */
+.compacto .hud{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:0 0 16px 16px;margin-bottom:10px;position:sticky;top:0;z-index:4}
+.compacto .topo{display:contents}
+.compacto .topo .badge{width:40px;height:40px;padding:4px}.compacto .topo .badge span{font-size:15px}
+.compacto .topo #nome{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.compacto #sedetxt,.compacto .fase,.compacto .coin small{display:none}
+.compacto .coin{order:1;margin:0;font-size:12px}.compacto .coin .num{font-size:19px}
+.compacto .topo .icone{order:2;width:34px;height:34px;border-radius:10px}
+.abas button{padding:8px 2px}
+.faixa{margin:8px 0 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
+.faixa .linha{font-size:12px}.faixa button{padding:8px 10px;font-size:12px}
+.faixa .opcoes{display:flex;gap:6px;margin-top:6px}.faixa .opcoes button{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.carga{padding:12px;margin-top:8px}.carga .selo{margin:0}
+.carga h3{font-size:15px;line-height:1.3;margin:6px 0 2px}.carga h3 span{display:inline-block}
+.carga .valores{grid-template-columns:1fr 1.35fr 1fr;margin:8px 0}.carga .valores div{padding:6px 8px}
+.carga .valores .lucro{border:1px solid var(--ok);background:#0f2b2a}.carga .valores .lucro b{font-size:18px}
+.carga .botoes{gap:6px}.carga .botoes button{padding:10px}
+.detalhes{margin:0 0 8px;font-size:12px}.detalhes .linha{padding:3px 0;border-top:1px solid var(--line)}
+.escolhas button{width:100%;margin-top:8px;padding:12px}
 </style>
 </head>
 <body>
@@ -557,19 +576,26 @@ let tab="home",sub="resumo";
 const NOMES={bruto:"Faturamento bruto",imp:"Impostos sobre frete",comb:"Combustível",ped:"Pedágios",manut:"Manutenção e alinhamento",ocorr:"Ocorrências na estrada",sal:"Salários",sede:"Sede e estrutura",seg:"Seguro da frota",adm:"Despesas administrativas"};
 const val=(v,neg)=>`<span class="${v<0||neg&&v?"neg":""}">${neg&&v?"-":""}${brl(v)}</span>`;
 const kpi=(t,v,c="")=>`<div class="kpi"><span class="mut">${t}</span><b class="${c}">${v}</b></div>`;
-let modo="br",filtro="mim",ordem=0;
+let modo="br",filtro="mim",ordem=0,aberta=0;
+const hoje=()=>new Date().toLocaleDateString("sv-SE");
 const ORDENS=[["Maior lucro",(f,j)=>-liquido(f,j)],["Rende mais por minuto",(f,j)=>-liquido(f,j)/duracao(f.t,j.km)],["Entrega mais rápida",(f,j)=>duracao(f.t,j.km)],["Mais perto",(f,j)=>j.km]];
 const dono=j=>S.fleet.findIndex(f=>f.placa===j.placa);
 function cartaoCarga(j,i,top,contrato){
  const f=S.fleet[i],v=V[f.t],lucro=liquido(f,j),min=Math.round(lucro/(duracao(f.t,j.km)/60)),ok=contrato?!S.contrato:can(f,j);
  const motivo=f.trip?"Em viagem":ocupado(f)?"Na oficina":pior(f)<=0?"Sem condição":"Aguarde";
- return `<div class="carga${top?" top":""}">${top?'<div class="selo">Melhor por minuto</div>':""}
- <div class="linha"><span class="mut">${j.cli}</span><span class="tag">${j.ct?"Contrato "+(j.feitas+1)+"/"+j.total:contrato?j.total+" viagens":j.intl?"Internacional":j.carga}</span></div>
- <div class="rota"><i></i><b class="t">${S.sede.split("/")[0]}</b><em>${j.km.toLocaleString("pt-BR")} km · ${tempo(duracao(f.t,j.km))}</em><i class="fim"></i><b class="t">${j.city}</b></div>
- <div class="mut">${j.carga} · ${j.ton} t · ${v.n} <span class="tag">${f.placa}</span></div>
- <div class="valores"><div><small>Frete</small><b>${brl(frete(f,j))}</b></div><div><small>Lucro</small><b class="${lucro<0?"neg":"pos"}">${brl(lucro)}</b></div><div><small>${contrato?"Bônus final":"Por minuto"}</small><b>${brl(contrato?j.bonus:min)}</b></div></div>
- <div class="botoes">${contrato?`<button data-a="assinar" data-j="${j.id}" ${ok?"":"disabled"}>${ok?"Assinar contrato":"Termine o contrato atual"}</button>`
-  :`<button class="sec" data-a="${j.ct?"cancelar":"recusar"}" data-j="${j.id}">${j.ct?"Cancelar":"Recusar"}</button><button data-a="send" data-i="${i}" data-j="${j.id}" ${ok?"":"disabled"}>${ok?"Aceitar carga":motivo}</button>`}</div></div>`;
+ const porKm="R$\u00a0"+(lucro/j.km).toFixed(2).replace(".",",")+"/km";
+ const tipo=j.ct?"Contrato "+(j.feitas+1)+"/"+j.total:contrato?j.total+" viagens":"";
+ const lin=(n,val)=>`<div class="linha"><span class="mut">${n}</span><span>${val}</span></div>`;
+ const det=aberta===j.id?`<div class="detalhes">${lin("Cliente",j.cli)}${lin("Frete",brl(frete(f,j)))}${lin("Imposto",brl(-Math.round(frete(f,j)*IMPOSTO)))}${lin("Combustível",brl(-cost(f,j)))}${lin("Pedágio",brl(-pedagio(j.km)))}${lin("Margem por km",porKm)}${lin("Lucro líquido por minuto",brl(min))}<div class="mut">Estimativa: imprevistos na estrada não entram.</div></div>`:"";
+ return `<div class="carga${top?" top":""}">
+ <div class="linha">${top?`<span class="selo">Melhor por minuto · ${porKm}</span>`:`<span class="mut">${j.cli}</span>`}<span class="tag">${j.carga}</span></div>
+ <h3><span>${S.sede} →</span> <span>${j.city}</span></h3>
+ <div class="mut">${j.km.toLocaleString("pt-BR")} km · ${tempo(duracao(f.t,j.km))}${tipo?" · "+tipo:""}</div>
+ <div class="mut">${j.ton} t · ${v.n.replace("Mercedes-Benz ","")} · ${f.placa}</div>
+ <div class="valores"><div><small>Frete</small><b>${brl(frete(f,j))}</b></div><div class="lucro"><small>Lucro líquido</small><b class="${lucro<0?"neg":"pos"}">${brl(lucro)}</b></div><div><small>${contrato?"Bônus final":"Por minuto"}</small><b>${brl(contrato?j.bonus:min)}</b></div></div>${det}
+ <div class="botoes">${contrato?"":`<button class="sec" data-a="${j.ct?"cancelar":"recusar"}" data-j="${j.id}">${j.ct?"Cancelar":"Recusar"}</button>`}<button class="sec" data-a="detalhes" data-j="${j.id}">${aberta===j.id?"Fechar":"Detalhes"}</button>${contrato
+  ?`<button data-a="assinar" data-j="${j.id}" ${ok?"":"disabled"}>${ok?"Assinar contrato":"Termine o atual"}</button>`
+  :`<button data-a="send" data-i="${i}" data-j="${j.id}" ${ok?"":"disabled"}>${ok?"Aceitar carga":motivo}</button>`}</div></div>`;
 }
 function cargas(){
  const contrato=modo==="ct",base=(contrato?S.ofertas:S.jobs.filter(j=>modo==="int"?j.intl:!j.intl)).filter(j=>dono(j)>=0);
@@ -578,10 +604,10 @@ function cargas(){
  lista.sort((a,b)=>(b.ct?1:0)-(a.ct?1:0)||ORDENS[ordem][1](F(a),a)-ORDENS[ordem][1](F(b),b));
  const melhor=!contrato&&lista.filter(j=>can(F(j),j)).sort((a,b)=>ORDENS[1][1](F(a),a)-ORDENS[1][1](F(b),b))[0];
  const livres=S.fleet.filter(f=>!f.trip&&!ocupado(f)&&pior(f)>0).length,c=S.contrato;
+ const gratis=S.gratis!==hoje(),nomeFiltro=filtro==="mim"?"Para mim":filtro==="todos"?"Todas":filtro;
  let h=`<div class="abas">${[["br","Brasil"],["int","Internacional"],["ct","Contratos"]].map(([k,n])=>`<button class="${modo===k?"":"sec"}" data-a="modo" data-t="${k}">${n}</button>`).join("")}</div>
- <div class="resumo"><div class="g"><b>${lista.length} ${contrato?(lista.length===1?"contrato":"contratos"):(lista.length===1?"carga":"cargas")}</b><span>${livres} de ${S.fleet.length} ${S.fleet.length===1?"caminhão livre":"caminhões livres"}</span></div><button data-a="atualizar">Atualizar · R$ 100</button></div>
- <div class="chips">${[["mim","Para mim"],["todos","Todas"],...S.fleet.map(f=>[f.placa,f.placa])].map(([k,n])=>`<button class="${filtro===k?"":"sec"}" data-a="filtro" data-t="${k}">${n}</button>`).join("")}</div>
- <button class="sec wide" data-a="ordem">Ordenar: ${ORDENS[ordem][0]}</button>`;
+ <div class="faixa"><div class="linha"><span><b>${lista.length} ${contrato?(lista.length===1?"contrato":"contratos"):(lista.length===1?"carga":"cargas")}</b> <span class="mut">· ${livres} de ${S.fleet.length} ${S.fleet.length===1?"caminhão livre":"caminhões livres"}</span></span><button data-a="atualizar">Atualizar · ${gratis?"grátis hoje":brl(100)}</button></div>
+ <div class="opcoes"><button class="sec" data-a="folha" data-t="filtro">${nomeFiltro} ▾</button><button class="sec" data-a="folha" data-t="ordem">${ORDENS[ordem][0]} ▾</button></div></div>`;
  if(c&&contrato)h+=`<div class="card"><div class="g"><b class="t">Contrato ativo · ${c.cli}</b><div class="mut">${c.city} · ${c.feitas} de ${c.total} viagens · bônus ${brl(c.bonus)}</div><div class="bar"><i style="width:${c.feitas/c.total*100}%"></i></div></div></div>`;
  if(modo==="int"&&!S.fleet.some(podeFora))h+=`<div class="vazio"><b>Frete internacional bloqueado</b><p>Chegue ao nível 3 e tenha um caminhão de 2005 ou mais novo para rodar no Mercosul.</p></div>`;
  else if(!lista.length){
@@ -626,6 +652,13 @@ function folha(){
  const el=$("folha");el.hidden=!painel;
  if(!painel)return;
  const topo=t=>`<div class="titulo"><b class="t">${t}</b><button class="sec" data-a="folha" data-t="">Fechar</button></div>`;
+ const escolha=(a,k,n,sel)=>`<button class="${sel?"":"sec"}" data-a="${a}" data-t="${k}">${n}</button>`;
+ if(painel==="filtro"||painel==="ordem"){
+  el.innerHTML="<div class='escolhas'>"+(painel==="filtro"
+   ?topo("Mostrar cargas")+[["mim","Para mim (caminhões livres)"],["todos","Todas"],...S.fleet.map(f=>[f.placa,V[f.t].n+" · "+f.placa])].map(([k,n])=>escolha("filtro",k,n,filtro===k)).join("")
+   :topo("Ordenar por")+ORDENS.map((o,k)=>escolha("ordem",k,o[0],ordem===k)).join(""))+"</div>";
+  return;
+ }
  el.innerHTML="<div>"+(painel==="ajuda"?topo("Como jogar")+`<ul>
  <li>Aceite uma carga, espere o caminhão ir e voltar e receba o frete.</li>
  <li>Cada frete paga ${IMPOSTO*100}% de imposto, mais pedágio e combustível.</li>
@@ -678,8 +711,9 @@ function render(){
  $("nome").innerHTML=esc(S.empresa);
  $("money").textContent=brl(S.money).replace("R$\u00a0","");$("level").textContent=l;$("sedetxt").textContent="Sede: "+S.sede;
  const next=LV[l];
- $("done").textContent=next?`${FASE[l-1]} · ${S.xp}/${next} XP`:FASE[l-1];
+ $("done").innerHTML=next?`<span class="fase">${FASE[l-1]} · </span>${S.xp}/${next} XP`:FASE[l-1];
  $("anel").style.setProperty("--xp",next?(S.xp-LV[l-1])/(next-LV[l-1])*100:100);
+ document.body.classList.toggle("compacto",tab==="jobs");
  for(const t of ["home","jobs","map","fleet","shop","fin","ofi"])$("s-"+t).hidden=t!==tab;
  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===(tab==="shop"||tab==="ofi"?"fleet":tab)));
  $("fleet").innerHTML=S.fleet.map((f,i)=>{
@@ -709,10 +743,11 @@ document.addEventListener("click",e=>{
  if(a==="corS")S.cor=i;
  if(a==="renomear"){const n=$("novonome").value.trim();if(n){S.empresa=n;painel="";toast("Nome atualizado")}}
  if(a==="sub")sub=b.dataset.t;
- if(a==="modo")modo=b.dataset.t;
- if(a==="filtro")filtro=b.dataset.t;
- if(a==="ordem")ordem=(ordem+1)%ORDENS.length;
- if(a==="atualizar"){S.money-=100;lanca("Consulta de cargas",-100,"adm");if(modo==="ct")S.ofertas=[];else S.jobs=S.jobs.filter(j=>j.ct||(modo==="int")!==!!j.intl);fill()}
+ if(a==="modo"){modo=b.dataset.t;aberta=0}
+ if(a==="filtro"){filtro=b.dataset.t;painel=""}
+ if(a==="detalhes")aberta=aberta===+b.dataset.j?0:+b.dataset.j;
+ if(a==="ordem"){ordem=+b.dataset.t;painel=""}
+ if(a==="atualizar"){if(S.gratis!==hoje())S.gratis=hoje();else{S.money-=100;lanca("Consulta de cargas",-100,"adm")}if(modo==="ct")S.ofertas=[];else S.jobs=S.jobs.filter(j=>j.ct||(modo==="int")!==!!j.intl);fill()}
  if(a==="assinar"&&!S.contrato){const o=S.ofertas.find(o=>o.id===+b.dataset.j);if(o){S.contrato={...o};S.ofertas=S.ofertas.filter(x=>x!==o);S.jobs=S.jobs.filter(j=>!j.ct);fill();modo="br";filtro="todos";toast("Contrato assinado")}}
  if(a==="cancelar"){S.contrato=null;S.jobs=S.jobs.filter(j=>!j.ct);toast("Contrato cancelado")}
  if(a==="recusar"){S.jobs=S.jobs.filter(j=>j.id!==+b.dataset.j);S.prox=Date.now()+8000;fill()}
