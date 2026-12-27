@@ -191,6 +191,8 @@ nav{gap:4px}nav button{max-width:110px;font-size:12px;white-space:nowrap}
 #folha textarea{width:100%;box-sizing:border-box;height:70px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px;font-size:11px}
 body.grande :is(#home,#jobs,#fin,#ofi,#fleet,#shop),body.grande #folha>div{zoom:1.12}
 body.semanim *{animation:none!important;transition:none!important}
+/* mapa numa camada própria */
+.map{transform:translateZ(0);contain:paint;isolation:isolate}
 </style>
 </head>
 <body>
@@ -206,7 +208,7 @@ body.semanim *{animation:none!important;transition:none!important}
 <section id="s-ofi" hidden><div class="par"><button class="sec" data-a="tab" data-t="fleet">Caminhões</button><button class="" data-a="tab" data-t="ofi">Oficina</button></div><div id="ofi"></div></section>
 <section id="s-home" hidden><div id="home"></div></section>
 <section id="s-jobs"><div id="jobs"></div></section>
-<section id="s-map" hidden><h2>Mapa</h2><div class="map" id="mapbox"><svg id="map" viewBox="0 0 360 400" role="img" aria-label="Mapa interativo"><g id="tiles"></g><g id="over"></g></svg><div class="ctrl"><button data-a="zoom" data-i="1" aria-label="Aproximar">+</button><button data-a="zoom" data-i="-1" aria-label="Afastar">−</button><button data-a="full" id="full">Tela cheia</button></div><div class="atalhos"><button data-a="ver" data-t="sede">Sede</button><button data-a="ver" data-t="auto">Frota</button><button data-a="ver" data-t="br">Brasil</button><button data-a="ver" data-t="mundo">Mundo</button></div><div class="cred" id="cred" hidden>© <a href="https://www.openstreetmap.org/copyright" target="_blank">colaboradores do OpenStreetMap</a></div></div><p class="mut">Arraste para mover e use dois dedos para aproximar. Os nomes de cidades e países aparecem com internet.</p><div id="track"></div></section>
+<section id="s-map" hidden><h2>Mapa</h2><div class="map" id="mapbox"><svg id="map" viewBox="0 0 360 400" role="img" aria-label="Mapa interativo"><g id="tiles"></g><g id="over"></g><g id="frota"></g></svg><div class="ctrl"><button data-a="zoom" data-i="1" aria-label="Aproximar">+</button><button data-a="zoom" data-i="-1" aria-label="Afastar">−</button><button data-a="full" id="full">Tela cheia</button></div><div class="atalhos"><button data-a="ver" data-t="sede">Sede</button><button data-a="ver" data-t="auto">Frota</button><button data-a="ver" data-t="br">Brasil</button><button data-a="ver" data-t="mundo">Mundo</button></div><div class="cred" id="cred" hidden>© <a href="https://www.openstreetmap.org/copyright" target="_blank">colaboradores do OpenStreetMap</a></div></div><p class="mut">Arraste para mover e use dois dedos para aproximar. Os nomes de cidades e países aparecem com internet.</p><div id="track"></div></section>
 <section id="s-fleet" hidden><div class="par"><button class="" data-a="tab" data-t="fleet">Caminhões</button><button class="sec" data-a="tab" data-t="ofi">Oficina</button></div><button class="wide" data-a="tab" data-t="shop">Comprar veículos</button><div id="fleet"></div></section>
 <section id="s-shop" hidden><h2>Aquisição de veículos</h2><div id="shop"></div></section>
 </main>
@@ -574,6 +576,8 @@ function icon(t){
   `<path d="M24 4c3 0 3 5 3 11l18 10v5l-18-5v9l6 4v3l-9-2-9 2v-3l6-4v-9L3 30v-5l18-10c0-6 0-11 3-11z" fill="#e6ebff"/>`];
  return `<svg viewBox="0 0 48 44" aria-hidden="true">${art[t]}</svg>`;
 }
+const feito={};
+let desenhado=0;
 function drawMap(){
  const open=[...new Set(S.fleet.flatMap(f=>destinos(f.t)))];
  const go=S.fleet.filter(f=>f.trip);
@@ -600,16 +604,22 @@ function drawMap(){
   for(const [n,lo,la] of UF)h+=txt(P(lo,la),n,"#8a857b",12);
   for(const [n] of open){const p=route(n)[1];h+=`<circle cx="${p[0]}" cy="${p[1]}" r="${3*z}" fill="#8a857b"/>`}
  }
- for(const f of go){const r=route(f.trip.city);h+=path(r,"#fff",8)+path(r,f===alvo||!alvo?"#111":"#888",4.5)}
+ // desenha só os pontos da estrada que fazem diferença neste zoom
+ const enxuga=a=>{const o=[a[0]];for(const q of a){const u=o[o.length-1];if(Math.hypot(q[0]-u[0],q[1]-u[1])>2*z)o.push(q)}o.push(a[a.length-1]);return o};
+ for(const f of go){const r=enxuga(route(f.trip.city));h+=path(r,"#fff",8)+path(r,f===alvo||!alvo?"#111":"#888",4.5)}
  h+=`<circle cx="${HUB[0]}" cy="${HUB[1]}" r="${7*z}" fill="#111" stroke="#fff" stroke-width="${3*z}"/>`+txt([HUB[0],HUB[1]+22*z],S.sede.split("/")[0],"#111",13);
  for(const f of go){const r=route(f.trip.city),p=r[r.length-1];h+=`<rect x="${p[0]-6*z}" y="${p[1]-6*z}" width="${12*z}" height="${12*z}" fill="#111" stroke="#fff" stroke-width="${3*z}"/>`+bolha(p,f.trip.city,"#111","#fff")}
+ let m="";
  S.fleet.forEach((f,i)=>{
   if(!f.trip)return;const p=pos(f),sel=f===alvo;
-  h+=`<circle cx="${p[0]}" cy="${p[1]}" r="${(sel?18:14)*z}" fill="#fff" stroke="${sel?"#ffc62e":"#111"}" stroke-width="${3*z}"/><text x="${p[0]}" y="${p[1]+6*z}" text-anchor="middle" font-size="${(sel?19:15)*z}">${i+1}</text>`;
-  if(sel)h+=bolha([p[0],p[1]-8*z],left(f),"#ffc62e","#111");
+  m+=`<circle cx="${p[0]}" cy="${p[1]}" r="${(sel?18:14)*z}" fill="#fff" stroke="${sel?"#ffc62e":"#111"}" stroke-width="${3*z}"/><text x="${p[0]}" y="${p[1]+6*z}" text-anchor="middle" font-size="${(sel?19:15)*z}">${i+1}</text>`;
+  if(sel)m+=bolha([p[0],p[1]-8*z],left(f),"#ffc62e","#111");
  });
- $("map").setAttribute("viewBox",`${vx} ${vy} ${vw} ${vw/R}`);
- $("over").innerHTML=h;
+ // só mexe na tela quando algo muda: as estradas ficam paradas, os veículos andam
+ const caixa=`${vx} ${vy} ${vw} ${vw/R}`;
+ if(caixa!==feito.caixa)$("map").setAttribute("viewBox",feito.caixa=caixa);
+ if(h!==feito.h)$("over").innerHTML=feito.h=h;
+ if(m!==feito.m)$("frota").innerHTML=feito.m=m;
 }
 function bars(){
  S.fleet.forEach((f,i)=>{
@@ -620,7 +630,7 @@ function bars(){
    el.style.width=prog(f)*100+"%";$(k+"t"+i).textContent=(prog(f)<.5?"Indo":"Voltando")+" · "+(k==="h"?"faltam ":"")+left(f);
   }
  });
- if(tab==="map")drawMap();
+ if(tab==="map"&&Date.now()-desenhado>=1000){desenhado=Date.now();drawMap()}
 }
 function track(){
  const go=S.fleet.map((f,i)=>[f,i]).filter(([f])=>f.trip);
