@@ -314,6 +314,7 @@ function imprevisto(f,j){
  const [n,p,w]=l[Math.random()*l.length|0];
  return {n,c:Math.round(j.pay*p),w};
 }
+const livre=f=>!f.trip&&!ocupado(f)&&pior(f)>0;
 const can=(f,j)=>j.placa===f.placa&&!f.trip&&!ocupado(f)&&pior(f)>0&&V[f.t].cap>=j.size;
 function send(i,id){
  const f=S.fleet[i],k=S.jobs.findIndex(j=>j.id===id);
@@ -601,13 +602,15 @@ function cargas(){
  const contrato=modo==="ct",base=(contrato?S.ofertas:S.jobs.filter(j=>modo==="int"?j.intl:!j.intl)).filter(j=>dono(j)>=0);
  let lista=base.filter(j=>{const f=S.fleet[dono(j)];return filtro==="todos"?true:filtro==="mim"?!f.trip&&!ocupado(f)&&pior(f)>0:j.placa===filtro});
  const F=j=>S.fleet[dono(j)];
- lista.sort((a,b)=>(b.ct?1:0)-(a.ct?1:0)||ORDENS[ordem][1](F(a),a)-ORDENS[ordem][1](F(b),b));
+ lista.sort((a,b)=>(b.ct?1:0)-(a.ct?1:0)||can(F(b),b)-can(F(a),a)||ORDENS[ordem][1](F(a),a)-ORDENS[ordem][1](F(b),b));
  const melhor=!contrato&&lista.filter(j=>can(F(j),j)).sort((a,b)=>ORDENS[1][1](F(a),a)-ORDENS[1][1](F(b),b))[0];
  const livres=S.fleet.filter(f=>!f.trip&&!ocupado(f)&&pior(f)>0).length,c=S.contrato;
- const gratis=S.gratis!==hoje(),nomeFiltro=filtro==="mim"?"Para mim":filtro==="todos"?"Todas":filtro;
+ const gratis=S.gratis!==hoje(),nomeFiltro=filtro==="mim"?"Caminhões livres":filtro==="todos"?"Todas":filtro;
  let h=`<div class="abas">${[["br","Brasil"],["int","Internacional"],["ct","Contratos"]].map(([k,n])=>`<button class="${modo===k?"":"sec"}" data-a="modo" data-t="${k}">${n}</button>`).join("")}</div>
  <div class="faixa"><div class="linha"><span><b>${lista.length} ${contrato?(lista.length===1?"contrato":"contratos"):(lista.length===1?"carga":"cargas")}</b> <span class="mut">· ${livres} de ${S.fleet.length} ${S.fleet.length===1?"caminhão livre":"caminhões livres"}</span></span><button data-a="atualizar">Atualizar · ${gratis?"grátis hoje":brl(100)}</button></div>
  <div class="opcoes"><button class="sec" data-a="folha" data-t="filtro">${nomeFiltro} ▾</button><button class="sec" data-a="folha" data-t="ordem">${ORDENS[ordem][0]} ▾</button></div></div>`;
+ const sel=S.fleet.find(f=>f.placa===filtro);
+ if(sel&&!livre(sel)&&livres)h+=`<div class="card"><div class="g"><b class="t">${sel.placa} ${sel.trip?"está em viagem":"está parado"}</b><div class="mut">${livres===1?"1 outro caminhão está livre":livres+" outros caminhões estão livres"}</div></div><button data-a="filtro" data-t="mim">Ver cargas</button></div>`;
  if(c&&contrato)h+=`<div class="card"><div class="g"><b class="t">Contrato ativo · ${c.cli}</b><div class="mut">${c.city} · ${c.feitas} de ${c.total} viagens · bônus ${brl(c.bonus)}</div><div class="bar"><i style="width:${c.feitas/c.total*100}%"></i></div></div></div>`;
  if(modo==="int"&&!S.fleet.some(podeFora))h+=`<div class="vazio"><b>Frete internacional bloqueado</b><p>Chegue ao nível 3 e tenha um caminhão de 2005 ou mais novo para rodar no Mercosul.</p></div>`;
  else if(!lista.length){
@@ -655,7 +658,7 @@ function folha(){
  const escolha=(a,k,n,sel)=>`<button class="${sel?"":"sec"}" data-a="${a}" data-t="${k}">${n}</button>`;
  if(painel==="filtro"||painel==="ordem"){
   el.innerHTML="<div class='escolhas'>"+(painel==="filtro"
-   ?topo("Mostrar cargas")+[["mim","Para mim (caminhões livres)"],["todos","Todas"],...S.fleet.map(f=>[f.placa,V[f.t].n+" · "+f.placa])].map(([k,n])=>escolha("filtro",k,n,filtro===k)).join("")
+   ?topo("Mostrar cargas")+[["mim","Caminhões livres"],["todos","Todas"],...S.fleet.map(f=>[f.placa,V[f.t].n+" · "+f.placa+" · "+(f.trip?"em viagem":ocupado(f)?"na oficina":pior(f)<=0?"quebrado":"livre")])].map(([k,n])=>escolha("filtro",k,n,filtro===k)).join("")
    :topo("Ordenar por")+ORDENS.map((o,k)=>escolha("ordem",k,o[0],ordem===k)).join(""))+"</div>";
   return;
  }
@@ -759,7 +762,7 @@ document.addEventListener("click",e=>{
  if(a==="zoom"&&cam){zoom(i>0?.5:2);return}
  if(a==="ver"){ver(b.dataset.t);render();return}
  if(a==="full"){const c=$("mapbox").classList.toggle("full");$("full").textContent=c?"Fechar":"Tela cheia";drawMap();return}
- if(a==="send")send(i,+b.dataset.j);
+ if(a==="send"){send(i,+b.dataset.j);filtro="mim";scrollTo(0,0);const n=S.fleet.filter(livre).length;if(S.fleet[i].trip&&n)toast(n===1?"Ainda há 1 caminhão livre":"Ainda há "+n+" caminhões livres")}
  if(a==="fix"&&!S.fleet[i].trip)fix(S.fleet[i]);
  if(a==="buy"&&S.money>=V[i].price&&level()>=NIVEL[i]&&S.fleet.length<VAGAS[level()-1]){S.money-=V[i].price;lanca("Compra · "+V[i].n,-V[i].price,"inv");S.fleet.push({placa:placa(),t:i,wear:0,trip:null});fill();toast(V[i].n+" entrou na frota!")}
  if(a==="ger"&&!S.ger&&S.money>=GER&&level()>=NGER){S.money-=GER;lanca("Contratação do gerente",-GER,"adm");S.ger=true}
