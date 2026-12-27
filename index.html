@@ -182,6 +182,15 @@ nav{gap:4px}nav button{max-width:110px;font-size:12px;white-space:nowrap}
 .carga .botoes{gap:6px}.carga .botoes button{padding:10px}
 .detalhes{margin:0 0 8px;font-size:12px}.detalhes .linha{padding:3px 0;border-top:1px solid var(--line)}
 .escolhas>button{width:100%;margin-top:8px;padding:12px}
+/* configurações */
+.bloco{display:block;border:1px solid var(--line);border-radius:14px;padding:4px 12px 10px;margin-top:12px}
+.bloco h4{margin:8px 0 2px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.bloco .opc{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0}
+.bloco .opc button{min-width:92px;padding:8px 10px;flex:none}
+.bloco .wide{margin-top:8px}
+#folha textarea{width:100%;box-sizing:border-box;height:70px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px;font-size:11px}
+body.grande :is(#home,#jobs,#fin,#ofi,#fleet,#shop),body.grande #folha>div{zoom:1.12}
+body.semanim *{animation:none!important;transition:none!important}
 </style>
 </head>
 <body>
@@ -394,6 +403,7 @@ function tick(){
    let quebrou="";
    if(Math.random()<V[f.t].quebra){const k=["oleo","freio","pneu"][Math.random()*3|0];f[k]=Math.max(0,f[k]-30);quebrou=V[f.t].n+" quebrou peça: "+parte(f,k)+". "}
    const novo=[...V.filter((v,t)=>NIVEL[t]>lv&&NIVEL[t]<=level()).map(v=>v.n),...(lv<NGER&&level()>=NGER?["Gerente"]:[])];
+   retorno(level()>lv?[523,659,784,1047]:[660,880],level()>lv?[60,60,120]:80);
    toast(quebrou+(level()>lv?"Sua empresa agora é: "+fase(level())+"!"+(novo.length>2?" "+novo.length+" novidades liberadas na aba Compras":novo.length?" Liberado: "+novo.join(", "):""):(ev.n?ev.n+" (-"+brl(ev.c)+") · ":"")+"Entrega em "+f.trip.city+": "+brl(ganho-taxasDe(f.trip)-Math.round((f.trip.pay||f.trip.net)*IMPOSTO))+" · +"+(f.trip.xp||xpDe(f.trip.km,1))+" XP"));
    if(f.trip.ct&&S.contrato){
     const c=S.contrato;c.feitas++;
@@ -617,7 +627,24 @@ function track(){
  if(follow!==null&&!(S.fleet[follow]&&S.fleet[follow].trip))follow=null;
  $("track").innerHTML=go.length?go.map(([f,i])=>`<div class="card"><div class="ico">${icon(V[f.t].ic)}</div><div class="g"><b class="t">${f.trip.city}</b><div class="mut" id="mt${i}"></div><div class="bar"><i id="mp${i}"></i></div></div><button class="${follow===i?"":"sec"}" data-a="follow" data-i="${i}">${follow===i?"Ver tudo":"Seguir"}</button></div>`).join(""):'<div class="mut">Nenhuma entrega na estrada. Envie um frete para acompanhar aqui.</div>';
 }
-function toast(t){$("msg").innerHTML="<span>"+t+"</span>"}
+const VERSAO="web";
+const CFG_PADRAO={som:true,volume:2,vibrar:true,texto:0,anim:true,avisos:true,confirmar:true,inicio:"home",ordem:0};
+let CFG={...CFG_PADRAO};
+try{CFG={...CFG,...JSON.parse(localStorage.getItem("rc_cfg"))}}catch(e){}
+const salvaCfg=()=>{try{localStorage.setItem("rc_cfg",JSON.stringify(CFG))}catch(e){}};
+let audio=null,sumir=0;
+function som(notas){
+ if(!CFG.som)return;
+ try{audio=audio||new AudioContext();audio.resume();
+  notas.forEach((hz,k)=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+k*.11;o.frequency.value=hz;g.gain.setValueAtTime([.04,.1,.22][CFG.volume-1],t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.15)});
+ }catch(e){}
+}
+const vibra=ms=>{if(CFG.vibrar&&navigator.vibrate)navigator.vibrate(ms)};
+const retorno=(notas,ms)=>{som(notas);vibra(ms)};
+function toast(t,sempre){
+ if(!CFG.avisos&&!sempre)return;
+ $("msg").innerHTML="<span>"+t+"</span>";clearTimeout(sumir);sumir=setTimeout(()=>$("msg").innerHTML="",4000);
+}
 let tab="home",sub="resumo";
 const NOMES={bruto:"Faturamento bruto",imp:"Impostos sobre frete",comb:"Combustível",ped:"Pedágios",manut:"Manutenção e alinhamento",ocorr:"Ocorrências na estrada",sal:"Salários",sede:"Sede e estrutura",seg:"Seguro da frota",adm:"Despesas administrativas"};
 const val=(v,neg)=>`<span class="${v<0||neg&&v?"neg":""}">${neg&&v?"-":""}${brl(v)}</span>`;
@@ -696,9 +723,32 @@ function resumo(){
 }
 // Painéis de ajuda e configurações
 let painel="";
+let codigo="";
+function ajustes(){
+ const linha=(n,k,v)=>`<div class="opc"><span>${n}</span><button class="${v==="Desligado"?"sec":""}" data-a="cfg" data-t="${k}">${v}</button></div>`;
+ const liga=(n,k)=>linha(n,k,CFG[k]?"Ligado":"Desligado");
+ const grupo=(t,h)=>`<div class="bloco"><h4>${t}</h4>${h}</div>`;
+ return grupo("Som e vibração",liga("Efeitos sonoros","som")+linha("Volume","volume",["Baixo","Médio","Alto"][CFG.volume-1])+liga("Vibração","vibrar"))
+ +grupo("Tela",linha("Tamanho do texto","texto",CFG.texto?"Grande":"Normal")+liga("Animações","anim")+liga("Avisos na tela","avisos"))
+ +grupo("Jogo",liga("Confirmar compras","confirmar")+linha("Abrir o jogo em","inicio",{home:"Resumo",jobs:"Cargas",map:"Mapa"}[CFG.inicio])+linha("Ordem das cargas","ordem",ORDENS[CFG.ordem][0]))
+ +grupo("Empresa",`<label for="novonome" class="mut">Nome</label><input id="novonome" maxlength="24" value="${esc(S.empresa)}"><button class="wide" data-a="renomear">Salvar nome</button><div class="mut" style="margin-top:10px">Cor da empresa</div><div class="cores">${CORES.map((c,i)=>`<button data-a="corS" data-i="${i}" style="background:${c[0]}" aria-label="Cor ${i+1}" aria-pressed="${S.cor===i}"></button>`).join("")}</div>`)
+ +grupo("Seus dados",`<div class="mut">O progresso fica só neste aparelho. Guarde uma cópia para não perder.</div><textarea id="backup" placeholder="Para restaurar, cole aqui o código salvo" aria-label="Código de backup">${codigo}</textarea><button class="wide" data-a="copiar">Copiar backup</button><button class="sec wide" data-a="restaurar">Restaurar backup</button><button class="sec wide" data-a="reset">${confirmar?"Toque de novo para apagar tudo":"Encerrar empresa e recomeçar"}</button>`)
+ +grupo("Sobre",`<div class="opc"><span>Versão</span><span class="mut">${VERSAO==="web"?"Web":VERSAO}</span></div><button class="sec wide" data-a="folha" data-t="ajuda">Como jogar</button><button class="sec wide" data-a="padrao">Restaurar ajustes padrão</button>`);
+}
+function restaura(txt){
+ let d;try{d=JSON.parse(txt)}catch(e){}
+ if(!d||!d.empresa||!Array.isArray(d.fleet)||!d.fleet.length||!d.fleet.every(f=>V[f.t])||!d.mes||!Array.isArray(d.log))return toast("Código inválido. Cole o backup completo.",true);
+ if(!confirm("Trocar o progresso atual pelo backup de "+d.empresa+"?"))return;
+ S=d;save();location.reload();
+}
+function aplicaCfg(){document.body.classList.toggle("grande",!!CFG.texto);document.body.classList.toggle("semanim",!CFG.anim)}
 function folha(){
  const el=$("folha");el.hidden=!painel;
- if(!painel)return;
+ if(!painel){el.innerHTML="";codigo="";return}
+ // o jogo redesenha sozinho: mantém a rolagem e o que foi digitado
+ const antes=el.dataset.p===painel&&el.firstElementChild,rolagem=antes?antes.scrollTop:0,campos=antes?[...el.querySelectorAll("input,textarea")].map(c=>[c.id,c.value]):[];
+ el.dataset.p=painel;
+ queueMicrotask(()=>{if(!el.firstElementChild)return;for(const [id,v] of campos)if($(id))$(id).value=v;el.firstElementChild.scrollTop=rolagem});
  const topo=t=>`<div class="titulo"><b class="t">${t}</b><button class="sec" data-a="folha" data-t="">Fechar</button></div>`;
  const escolha=(a,k,n,sel)=>`<button class="${sel?"":"sec"}" data-a="${a}" data-t="${k}">${n}</button>`;
  if(painel==="filtro"||painel==="ordem"){
@@ -718,7 +768,7 @@ function folha(){
  <li>Entregas dão XP. Subir de nível libera caminhões e vagas.</li>
  <li>Desalinhado, o caminhão gasta 30% a mais. Cuide dele na oficina, dentro de Frota.</li>
  </ul>`
- :topo("Configurações")+`<label for="novonome">Nome da empresa</label><input id="novonome" maxlength="24" value="${esc(S.empresa)}"><button class="wide" data-a="renomear">Salvar nome</button><div class="mut" style="margin-top:14px">Cor da empresa</div><div class="cores">${CORES.map((c,i)=>`<button data-a="corS" data-i="${i}" style="background:${c[0]}" aria-label="Cor ${i+1}" aria-pressed="${S.cor===i}"></button>`).join("")}</div><button class="sec wide" data-a="reset">${confirmar?"Toque de novo para apagar tudo":"Encerrar empresa e recomeçar"}</button>`)+"</div>";
+ :topo("Configurações")+ajustes())+"</div>";
 }
 function oficina(){
  let h="";
@@ -786,6 +836,18 @@ document.addEventListener("click",e=>{
  const b=e.target.closest("button[data-a]");if(!b)return;
  const a=b.dataset.a,i=+b.dataset.i;
  if(a!=="reset")confirmar=false;
+ if(CFG.confirmar&&["buy","ger","infra","montar","peca"].includes(a)&&!confirm("Confirmar: "+(a==="buy"?"comprar "+V[i].n+" por "+brl(V[i].price):a==="ger"?"contratar o gerente por "+brl(GER):a==="montar"?"montar a oficina por "+brl(OFI):a==="peca"?"comprar peças por "+brl(precoPeca(b.dataset.t)*i):(i?"comprar":"alugar")+" o "+INFRA[b.dataset.t].n.toLowerCase())+"?"))return;
+ if(a==="cfg"){const k=b.dataset.t;
+  if(k==="volume")CFG.volume=CFG.volume%3+1;
+  else if(k==="texto")CFG.texto=1-CFG.texto;
+  else if(k==="inicio")CFG.inicio={home:"jobs",jobs:"map",map:"home"}[CFG.inicio];
+  else if(k==="ordem")ordem=CFG.ordem=(CFG.ordem+1)%ORDENS.length;
+  else CFG[k]=!CFG[k];
+  salvaCfg();aplicaCfg();if(k==="som"||k==="volume")som([660,880]);if(k==="vibrar")vibra(60)}
+ if(a==="padrao"){CFG={...CFG_PADRAO};ordem=0;salvaCfg();aplicaCfg();toast("Ajustes restaurados",true)}
+ if(a==="copiar"){codigo=$("backup").value=JSON.stringify(S);const falhou=()=>{$("backup").select();toast("Selecione o código e copie",true)};
+  setTimeout(()=>{if(navigator.clipboard)navigator.clipboard.writeText(codigo).then(()=>toast("Backup copiado. Cole num lugar seguro.",true),falhou);else falhou()},0)}
+ if(a==="restaurar"){restaura($("backup").value.trim());return}
  if(a==="cor"){cor=i;render();return}
  if(a==="abrir"){const n=$("empresa").value.trim();if(!n){$("empresa").focus();return}S.empresa=n;S.sede=$("cidade").value+"/"+$("uf").value;setSede(S.sede);S.jobs=[];fill();S.cor=cor;tab="home"}
  if(a==="vender"){const f=S.fleet[i];if(vender===i&&f&&!f.trip&&!ocupado(f)&&(!carrega(f)||S.fleet.filter(carrega).length>1)){S.money+=Math.round(V[f.t].price*.6);lanca("Venda · "+f.placa,Math.round(V[f.t].price*.6),"inv");S.fleet.splice(i,1);vender=-1;follow=null;S.jobs=[];fill()}else vender=i}else vender=-1;
@@ -812,7 +874,7 @@ document.addEventListener("click",e=>{
  if(a==="zoom"&&cam){zoom(i>0?.5:2);return}
  if(a==="ver"){ver(b.dataset.t);render();return}
  if(a==="full"){const c=$("mapbox").classList.toggle("full");$("full").textContent=c?"Fechar":"Tela cheia";drawMap();return}
- if(a==="send"){send(i,+b.dataset.j);filtro="mim";scrollTo(0,0);const n=S.fleet.filter(f=>carrega(f)&&livre(f)).length;if(S.fleet[i].trip&&n)toast(n===1?"Ainda há 1 veículo livre":"Ainda há "+n+" veículos livres")}
+ if(a==="send"){retorno([440,660],40);send(i,+b.dataset.j);filtro="mim";scrollTo(0,0);const n=S.fleet.filter(f=>carrega(f)&&livre(f)).length;if(S.fleet[i].trip&&n)toast(n===1?"Ainda há 1 veículo livre":"Ainda há "+n+" veículos livres")}
  if(a==="fix"&&!S.fleet[i].trip)fix(S.fleet[i]);
  if(a==="infra"){const x=INFRA[b.dataset.t],v=i?x.compra:x.aluguel;if(level()>=x.nivel&&S.money>=v&&S[x.campo]!=="comprado"){S.money-=v;lanca((i?"Compra do ":"Aluguel do ")+x.n.toLowerCase(),-v,i?"inv":"sede");S[x.campo]=i?"comprado":"alugado";fill();toast(x.n+(i?" comprado!":" alugado!"))}}
  if(a==="buy"&&S.money>=V[i].price&&level()>=NIVEL[i]&&temInfra(V[i].modo)&&(V[i].modo==="mar"||V[i].modo==="ar"||emTerra()<vagas(level()))){S.money-=V[i].price;lanca("Compra · "+V[i].n,-V[i].price,"inv");S.fleet.push({placa:placa(),t:i,wear:0,trip:null});fill();toast(V[i].n+" entrou na frota!")}
@@ -824,6 +886,7 @@ document.addEventListener("click",e=>{
 function opcoes(uf){$("cidade").innerHTML=cidadesDe(uf).map(n=>`<option>${n}</option>`).join("")}
 document.addEventListener("change",e=>{if(e.target.id==="uf")opcoes(e.target.value)});
 load();gestos();
+ordem=CFG.ordem;tab=CFG.inicio;aplicaCfg();
 // jogos salvos antes da escolha de sede: nomes antigos viram "Cidade/UF"
 const ANTIGOS={"Cachoeiro":"Cachoeiro de Itapemirim","Campos (RJ)":"Campos dos Goytacazes","Gov. Valadares":"Governador Valadares"};
 for(const f of S.fleet)if(f.trip&&!CIDADES[f.trip.city]){const n=ANTIGOS[f.trip.city]||f.trip.city;f.trip.city=Object.keys(CIDADES).find(k=>k.split("/")[0]===n)||"Vitória/ES"}
