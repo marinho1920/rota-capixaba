@@ -359,8 +359,10 @@ function fill(){
   if(!carrega(f))continue;
   if(aereo(f)){while(S.jobs.filter(j=>j.placa===f.placa&&!j.ct).length<2)S.jobs.push(novoPedido(f));}
   else while(pedidosDe(f).filter(j=>!j.esc).length<2)S.jobs.push(novoPedido(f));
-  if(podeEscolta(f)&&!S.jobs.some(j=>j.esc&&j.placa===f.placa))S.jobs.push({...novoPedido(f),esc:true});
-  if(podeFora(f)&&!S.jobs.some(j=>j.intl&&j.placa===f.placa))S.jobs.push(pedidoFora(f));
+  if(podeEscolta(f)&&!S.jobs.some(j=>j.esc&&!j.intl&&j.placa===f.placa))S.jobs.push({...novoPedido(f),esc:true});
+  if(podeFora(f)&&!S.jobs.some(j=>j.intl&&!j.esc&&j.placa===f.placa))S.jobs.push(pedidoFora(f));
+  // internacional também pode ser com escolta
+  if(podeFora(f)&&podeEscolta(f)&&!S.jobs.some(j=>j.intl&&j.esc&&j.placa===f.placa))S.jobs.push({...pedidoFora(f),esc:true});
   if(!S.ofertas.some(o=>o.placa===f.placa))S.ofertas.push(ofertaContrato(f));
  }
  const c=S.contrato;
@@ -418,6 +420,31 @@ function desgasta(f,dist,extra){
  f.oleo=Math.max(0,saude(f,"oleo")-Math.round(km*.012*d));f.freio=Math.max(0,saude(f,"freio")-Math.round(km*.009*d));f.pneu=Math.max(0,saude(f,"pneu")-Math.round(km*.007*d*(f.wear>60?1.6:1)));
  f.wear=Math.min(100,Math.round(f.wear+(5+km*.01)*d+extra));
 }
+// o gerente escolhe pelo lucro real: já com escolta, impostos, despesas e bônus de contrato
+const ganhoDe=(f,j)=>liquido(f,j)-(j.esc?cost(escoltaLivre(),j):0)+(j.ct&&S.contrato?S.contrato.bonus/S.contrato.total:0);
+const melhorDe=(f,esc)=>S.jobs.filter(j=>!!j.esc===esc&&can(f,j)).sort((a,b)=>ganhoDe(f,b)-ganhoDe(f,a))[0];
+function gerente(){
+ let fez=false;
+ if(membro("ger").manut!==false)for(const f of S.fleet){
+  if(f.trip||ocupado(f))continue;
+  for(const k in PECAS)if(saude(f,k)<40&&(temPeca(f,k)||S.money>=precoFora(f,k))&&servico(f,k))fez=true;
+ }
+ if(membro("ger").desp===false)return fez;
+ // primeiro reparte as viaturas entre os caminhões que mais ganham com a escolta
+ while(escoltaLivre()){
+  let escolha=null;
+  S.fleet.forEach((f,i)=>{
+   if(!carrega(f))return;const j=melhorDe(f,true);if(!j)return;
+   const comum=melhorDe(f,false),ganho=ganhoDe(f,j)-(comum?ganhoDe(f,comum):0);
+   if(ganho>0&&(!escolha||ganho>escolha.ganho))escolha={i,id:j.id,ganho};
+  });
+  if(!escolha)break;
+  send(escolha.i,escolha.id);fez=true;
+ }
+ // os demais levam a melhor carga sem escolta
+ S.fleet.forEach((f,i)=>{const j=carrega(f)&&melhorDe(f,false);if(j){send(i,j.id);fez=true}});
+ return fez;
+}
 function tick(){
  if(!S.sede&&S.empresa)return;
  let changed=false;
@@ -448,12 +475,7 @@ function tick(){
   const falta=S.fleet.filter(f=>carrega(f)&&terra(f)&&pedidosDe(f).length<3);
   if(falta.length){S.jobs.push(novoPedido(sorteia(falta)));changed=true}
  }
- if(ativo("ger"))S.fleet.forEach((f,i)=>{
-  if(f.trip||ocupado(f))return;
-  if(membro("ger").manut!==false)for(const k in PECAS)if(saude(f,k)<40&&(temPeca(f,k)||S.money>=precoFora(f,k))&&servico(f,k))changed=true;
-  const best=S.jobs.filter(j=>can(f,j)).sort((a,b)=>b.pay-a.pay)[0];
-  if(best&&membro("ger").desp!==false){send(i,best.id);changed=true}
- });
+ if(ativo("ger")&&gerente())changed=true;
  if(changed){save();render()}else bars();
 }
 const W=13536;
