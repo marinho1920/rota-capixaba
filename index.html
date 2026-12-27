@@ -250,7 +250,12 @@ const CAT=["bruto","imp","comb","ped","manut","ocorr","sal","sede","seg","adm"];
 const zero=n=>Object.fromEntries([["n",n],["entregas",0],...CAT.map(c=>[c,0])]);
 function lanca(d,v,cat){S.log.unshift([d,v]);S.log.length=Math.min(S.log.length,30);if(cat!=="inv")S.mes[cat]+=Math.abs(v)}
 const IMPOSTO=.08,pedagio=km=>Math.round(km*.25);
-const liquido=(f,j)=>Math.round(frete(f,j)*(1-IMPOSTO)-cost(f,j)-pedagio(j.km));
+// internacional por terra: frete triplo, diesel +60%, pedágio em dobro e taxa de fronteira
+const foraTerra=(f,j)=>!!j.intl&&!V[f.t].modo;
+const aduana=(f,j)=>foraTerra(f,j)?Math.round(j.km*.5):0;
+const pedagioDe=(f,j)=>pedagio(j.km)*(foraTerra(f,j)?2:1);
+const taxasDe=t=>t.taxas??pedagio(t.km);
+const liquido=(f,j)=>Math.round(frete(f,j)*(1-IMPOSTO)-cost(f,j)-pedagioDe(f,j)-aduana(f,j));
 const metaMes=()=>8*Math.max(1,S.fleet.filter(carrega).length);
 const lucroDe=m=>m.bruto-CAT.slice(1).reduce((t,c)=>t+m[c],0);
 // Fechamento: cobra as despesas fixas e arquiva o mês
@@ -294,17 +299,19 @@ function novoPedido(f){
   pay:Math.round(1.25*(700+c[1]*2.2)*Math.pow(cap,1.25)*(.9+.2*(ton-a)/(b-a))*(.95+Math.random()*.1))};
 }
 const pedidosDe=f=>S.jobs.filter(j=>j.placa===f.placa&&!j.intl&&!j.ct&&!j.esc);
-const podeFora=f=>level()>=3&&V[f.t].ano>=2005&&!V[f.t].modo&&!V[f.t].kg;
+const podeFora=f=>level()>=3&&V[f.t].ano>=2015&&!V[f.t].modo&&!V[f.t].kg;
 const podeEscolta=f=>level()>=3&&!V[f.t].modo&&V[f.t].cap>=2;
 function pedidoFora(f){
  const k=sorteia(Object.keys(CIDADES).filter(fora)),km=distancia(S.sede,k),j=novoPedido(f);
- return {...j,intl:true,city:k,km,pay:Math.round(j.pay*(700+km*2.2)/(700+j.km*2.2)*1.35)};
+ return {...j,intl:true,tri:true,city:k,km,pay:Math.round(j.pay*(700+km*2.2)/(700+j.km*2.2)*3)};
 }
 function ofertaContrato(f){
  const j=novoPedido(f),total=3+(Math.random()*3|0);
  return {...j,total,feitas:0,bonus:Math.round(j.pay*AJUSTE_FRETE*total*.3/100)*100};
 }
 function fill(){
+ // descarta cargas internacionais por terra geradas com a regra antiga
+ S.jobs=S.jobs.filter(j=>!j.intl||j.tri||S.fleet.some(f=>f.placa===j.placa&&V[f.t].modo));
  if(!C.length)return;
  const tem=p=>S.fleet.some(f=>f.placa===p);
  S.jobs=(S.jobs||[]).filter(j=>tem(j.placa));
@@ -327,7 +334,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 // diesel muda a cada mês do jogo; R$ 6,00 é a base dos consumos da tabela
 const DIESEL=[6,6.19,5.89,6.35,6.09,6.49];
 const diesel=()=>DIESEL[((S.mes?S.mes.n:1)-1)%DIESEL.length];
-const cost=(f,j)=>Math.round(j.km*V[f.t].fuel*(diesel()/6)*(f.wear>60?1.3:1));
+const cost=(f,j)=>Math.round(j.km*V[f.t].fuel*(diesel()/6)*(f.wear>60?1.3:1)*(foraTerra(f,j)?1.6:1));
 const fixCost=f=>Math.round(150+V[f.t].price*.002);
 // Imprevisto: mais provável em viagem longa e com veículo desalinhado
 function imprevisto(f,j){
@@ -343,7 +350,7 @@ function send(i,id){
  const f=S.fleet[i],k=S.jobs.findIndex(j=>j.id===id);
  if(!f||k<0||!can(f,S.jobs[k]))return;
  const j=S.jobs.splice(k,1)[0],dur=duracao(f.t,j.km)*1000;
- f.trip={ct:j.ct,ev:imprevisto(f,j),xp:xpDe(j.km,j.size),city:j.city,km:j.km,pay:frete(f,j),fuel:cost(f,j),net:frete(f,j)-cost(f,j),start:Date.now(),end:Date.now()+dur};
+ f.trip={ct:j.ct,ev:imprevisto(f,j),xp:xpDe(j.km,j.size),city:j.city,km:j.km,pay:frete(f,j),fuel:cost(f,j),net:frete(f,j)-cost(f,j),taxas:pedagioDe(f,j)+aduana(f,j),start:Date.now(),end:Date.now()+dur};
  if(j.esc){const e=escoltaLivre();e.trip={apoio:true,city:j.city,km:j.km,pay:0,fuel:cost(e,j),net:-cost(e,j),start:f.trip.start,end:f.trip.end}}
  fill();
 }
@@ -380,14 +387,14 @@ function tick(){
   if(f.trip&&Date.now()>=f.trip.end){
    const lv=level();
    if(f.trip.apoio){S.money+=f.trip.net;lanca("Combustível · "+f.placa,f.trip.net,"comb");desgasta(f,f.trip.km,0);f.trip=null;changed=true;continue}
-   const ev=f.trip.ev||{c:0,w:0},ganho=f.trip.net-ev.c;S.money+=ganho;const bruto=f.trip.pay||f.trip.net,imp=Math.round(bruto*IMPOSTO),ped=pedagio(f.trip.km);S.money-=imp+ped;
+   const ev=f.trip.ev||{c:0,w:0},ganho=f.trip.net-ev.c;S.money+=ganho;const bruto=f.trip.pay||f.trip.net,imp=Math.round(bruto*IMPOSTO),ped=taxasDe(f.trip);S.money-=imp+ped;
    lanca("Frete · "+f.trip.city,bruto,"bruto");lanca("Combustível · "+f.placa,f.trip.net-bruto,"comb");lanca("Pedágio · "+f.placa,-ped,"ped");lanca("Impostos sobre o frete",-imp,"imp");if(ev.c)lanca(ev.n+" · "+f.placa,-ev.c,"ocorr");
    S.done++;S.xp+=f.trip.xp||xpDe(f.trip.km,1);S.mes.entregas++;f.viagens=(f.viagens||0)+1;f.km=(f.km||0)+f.trip.km*2;f.fat=(f.fat||0)+bruto;f.res=(f.res||0)+ganho-imp-ped;
    desgasta(f,f.trip.km,ev.w);
    let quebrou="";
    if(Math.random()<V[f.t].quebra){const k=["oleo","freio","pneu"][Math.random()*3|0];f[k]=Math.max(0,f[k]-30);quebrou=V[f.t].n+" quebrou peça: "+parte(f,k)+". "}
    const novo=[...V.filter((v,t)=>NIVEL[t]>lv&&NIVEL[t]<=level()).map(v=>v.n),...(lv<NGER&&level()>=NGER?["Gerente"]:[])];
-   toast(quebrou+(level()>lv?"Sua empresa agora é: "+fase(level())+"!"+(novo.length>2?" "+novo.length+" novidades liberadas na aba Compras":novo.length?" Liberado: "+novo.join(", "):""):(ev.n?ev.n+" (-"+brl(ev.c)+") · ":"")+"Entrega em "+f.trip.city+": "+brl(ganho-pedagio(f.trip.km)-Math.round((f.trip.pay||f.trip.net)*IMPOSTO))+" · +"+(f.trip.xp||xpDe(f.trip.km,1))+" XP"));
+   toast(quebrou+(level()>lv?"Sua empresa agora é: "+fase(level())+"!"+(novo.length>2?" "+novo.length+" novidades liberadas na aba Compras":novo.length?" Liberado: "+novo.join(", "):""):(ev.n?ev.n+" (-"+brl(ev.c)+") · ":"")+"Entrega em "+f.trip.city+": "+brl(ganho-taxasDe(f.trip)-Math.round((f.trip.pay||f.trip.net)*IMPOSTO))+" · +"+(f.trip.xp||xpDe(f.trip.km,1))+" XP"));
    if(f.trip.ct&&S.contrato){
     const c=S.contrato;c.feitas++;
     if(c.feitas>=c.total){S.money+=c.bonus;lanca("Bônus de contrato · "+c.cli,c.bonus,"bruto");toast("Contrato concluído! Bônus de "+brl(c.bonus));S.contrato=null}
@@ -625,7 +632,7 @@ function cartaoCarga(j,i,top,contrato){
  const porKm="R$\u00a0"+(lucro/j.km).toFixed(2).replace(".",",")+"/km";
  const tipo=j.esc?"Com escolta":j.ct?"Contrato "+(j.feitas+1)+"/"+j.total:contrato?j.total+" viagens":"";
  const lin=(n,val)=>`<div class="linha"><span class="mut">${n}</span><span>${val}</span></div>`;
- const det=aberta===j.id?`<div class="detalhes">${lin("Cliente",j.cli)}${lin("Frete",brl(frete(f,j)))}${lin("Imposto",brl(-Math.round(frete(f,j)*IMPOSTO)))}${lin("Combustível",brl(-cost(f,j)))}${lin("Pedágio",brl(-pedagio(j.km)))}${lin("Margem por km",porKm)}${lin("Lucro líquido por minuto",brl(min))}<div class="mut">Estimativa: imprevistos na estrada não entram.</div></div>`:"";
+ const det=aberta===j.id?`<div class="detalhes">${lin("Cliente",j.cli)}${lin("Frete",brl(frete(f,j)))}${lin("Imposto",brl(-Math.round(frete(f,j)*IMPOSTO)))}${lin("Combustível",brl(-cost(f,j)))}${lin("Pedágio",brl(-pedagioDe(f,j)))}${foraTerra(f,j)?lin("Taxa de fronteira",brl(-aduana(f,j))):""}${lin("Margem por km",porKm)}${lin("Lucro líquido por minuto",brl(min))}<div class="mut">Estimativa: imprevistos na estrada não entram.</div></div>`:"";
  return `<div class="carga${top?" top":""}">
  <div class="linha">${top?`<span class="selo">Melhor por minuto · ${porKm}</span>`:`<span class="mut">${j.cli}</span>`}<span class="tag">${j.esc?"Escolta · ":""}${j.carga}</span></div>
  <h3><span>${S.sede} →</span> <span>${j.city}</span></h3>
@@ -650,7 +657,7 @@ function cargas(){
  const sel=S.fleet.find(f=>f.placa===filtro);
  if(sel&&!livre(sel)&&livres)h+=`<div class="card"><div class="g"><b class="t">${sel.placa} ${sel.trip?"está em viagem":"está parado"}</b><div class="mut">${livres===1?"1 outro caminhão está livre":livres+" outros veículos estão livres"}</div></div><button data-a="filtro" data-t="mim">Ver cargas</button></div>`;
  if(c&&contrato)h+=`<div class="card"><div class="g"><b class="t">Contrato ativo · ${c.cli}</b><div class="mut">${c.city} · ${c.feitas} de ${c.total} viagens · bônus ${brl(c.bonus)}</div><div class="bar"><i style="width:${c.feitas/c.total*100}%"></i></div></div></div>`;
- if(modo==="int"&&!lista.length&&!S.fleet.some(f=>podeFora(f)||aereo(f)))h+=`<div class="vazio"><b>Frete internacional bloqueado</b><p>Chegue ao nível 3 e tenha um caminhão de 2005 ou mais novo para rodar no Mercosul.</p></div>`;
+ if(modo==="int"&&!lista.length&&!S.fleet.some(f=>podeFora(f)||aereo(f)))h+=`<div class="vazio"><b>Frete internacional bloqueado</b><p>Chegue ao nível 3 e tenha um caminhão de 2015 ou mais novo para rodar no Mercosul.</p></div>`;
  else if(!lista.length){
   const volta=Math.min(...S.fleet.map(f=>f.trip?f.trip.end:ocupado(f)?f.ate:Infinity));
   h+=`<div class="vazio"><b>${livres?"Nenhuma carga neste filtro":"Todos os veículos estão ocupados"}</b><p>${volta<Infinity?"O próximo fica livre em "+tempo(Math.max(0,Math.ceil((volta-Date.now())/1000))):"Confira a oficina ou mude o filtro."}</p><button class="sec" data-a="filtro" data-t="todos">Ver todas mesmo assim</button></div>`;
@@ -704,6 +711,7 @@ function folha(){
  <li>Cargas com escolta pagam 80% a mais e precisam de uma viatura livre.</li>
  <li>Porto (nível 50) libera navios. Aeroporto (nível 60) libera aviões.</li>
  <li>Aceite uma carga, espere o caminhão ir e voltar e receba o frete.</li>
+ <li>Internacional por terra exige caminhão de 2015 ou mais novo. Paga o triplo do nacional na mesma distância, com mais despesas.</li>
  <li>Cada frete paga ${IMPOSTO*100}% de imposto, mais pedágio e combustível.</li>
  <li>O mês fecha a cada 8 entregas por caminhão. Aí são cobrados os custos fixos.</li>
  <li>O preço do diesel muda a cada mês e altera o custo das viagens.</li>
