@@ -258,8 +258,8 @@ const PORTOS={
  pecem:{n:"Porto do Pecém",uf:"CE",pos:[-38.81,-3.53],compra:5000000,aluguel:75000,vagas:1,bonus:0}};
 function portos(){
  if(!S.portos)S.portos={};
- // quem já tinha o porto antigo fica com Santos
- if(S.porto){S.portos.santos=S.porto;delete S.porto}
+ // porto antigo: comprado vira Santos; alugado vira Tubarão, que mantém o mesmo aluguel
+ if(S.porto){S.portos[S.porto==="alugado"?"vitoria":"santos"]=S.porto;delete S.porto}
  return S.portos;
 }
 const meusPortos=()=>Object.keys(portos()).filter(k=>PORTOS[k]);
