@@ -209,6 +209,17 @@ table.dre{margin:0;border:0;width:max-content;min-width:100%;font-size:12px}
 .dre th{position:sticky;left:0;z-index:1;background:var(--card);text-align:left;font-weight:500;padding:8px 10px;border-top:1px solid var(--line);border-right:1px solid var(--line);width:104px;min-width:104px;max-width:104px;vertical-align:top}
 .dre .tot th{font-weight:700;background:var(--card2)}
 #fin small{font-size:11px}
+/* frota e oficina */
+#fleet,#ofi{font-variant-numeric:tabular-nums}
+#s-fleet>.wide{margin-bottom:10px}#s-fleet>.par,#s-ofi>.par{margin-top:0}
+.ico svg.linhas{width:28px;height:28px;fill:none;stroke:#dbe7ff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ico:has(.linhas){background:#1f3b73}
+.card.veic,.card.peca{display:block}
+.topov{display:flex;gap:10px;align-items:flex-start}.topov .g{flex:1;min-width:0}.veic .ico{width:40px;height:40px}
+.saude{display:inline-block;flex:none;font-size:11px;font-weight:700;white-space:nowrap;border:1px solid var(--ok);color:var(--ok);border-radius:99px;padding:1px 8px}
+.saude.media{border-color:#ffc62e;color:#ffc62e}.saude.ruim{border-color:var(--bad);color:var(--bad)}
+.veic .estado{margin-top:6px}.veic .linha{font-size:13px}
+.botoesv{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.botoesv button{flex:1;padding:9px 8px;min-width:64px}.botoesv small{display:block;font-weight:500;font-size:11px;opacity:.85}
 </style>
 </head>
 <body>
@@ -282,7 +293,8 @@ const portoLivre=()=>meusPortos().find(k=>atracados(k)<PORTOS[k].vagas);
 function atraca(){for(const f of S.fleet)if(navio(f)&&!portos()[f.porto]){const k=portoLivre()||meusPortos()[0];if(k)f.porto=k}}
 const temInfra=m=>m==="mar"?meusPortos().length>0:!INFRA[m]||!!S[INFRA[m].campo];
 const escoltaLivre=()=>S.fleet.find(f=>!carrega(f)&&livre(f));
-let loja="antigos";
+let loja="antigos",grupoFrota="todos";
+const saudeSelo=c=>`<span class="saude ${c<30?"ruim":c<60?"media":""}">${c<30?"Crítico":c<60?"Desgaste":"Condição"} ${c}%</span>`;
 // segundos de viagem: caminhão mais novo entrega mais rápido
 const duracao=(t,km)=>Math.round((30+Math.sqrt(km)*9)*(1.5-(V[t].ano-1978)/47*.85)*(V[t].vel||1)*(ativo("rast")?.9:1));
 const AJUSTE_FRETE=1.5,AJUSTE_MANUT=1.05;
@@ -676,23 +688,20 @@ function box(pts,min){
  const w=Math.max(min,(Math.max(...xs)-Math.min(...xs))*1.35,(Math.max(...ys)-Math.min(...ys))*.9*1.35);
  return [(Math.max(...xs)+Math.min(...xs)-w)/2,(Math.max(...ys)+Math.min(...ys)-w/.9)/2,w];
 }
-const wheel=(x,r)=>`<circle cx="${x}" cy="35" r="${r}" fill="#0b1020" stroke="#c9d3f5" stroke-width="3"/>`;
 function icon(t){
- const k="#ffc62e",c="#4aa8ff";
- const cab=`<path d="M36 14h6l5 11v10H36z" fill="${k}"/>`;
- const bau=(x,w,f)=>`<rect x="${x}" y="11" width="${w}" height="20" rx="2" fill="${f}"/>`;
- const rodas=a=>a.map(x=>wheel(x,4)).join("");
+ const r=x=>`<circle cx="${x}" cy="17.5" r="1.8"/>`,rodas=a=>a.map(r).join("");
+ const cabine='<path d="M15 9h4l3 4v4.500h-1.200M15 17.500V9"/>';
  const art=[
-  bau(6,24,c)+`<path d="M32 18h7l6 8v9H32z" fill="${k}"/>`+rodas([13,38]),
-  bau(2,31,"#e6ebff")+cab+rodas([8,18,40]),
-  bau(1,32,"#ff7a59")+cab+rodas([7,16,40]),
-  bau(1,15,"#3ee89a")+bau(18,15,"#3ee89a")+cab+rodas([6,13,23,30,41]),
-  bau(1,10,"#b79cff")+bau(12,10,"#b79cff")+bau(23,10,"#b79cff")+cab+rodas([4,13,22,31,42]),
-  `<path d="M5 14h24v-1h7l7 10v10H5z" fill="#e6ebff"/><path d="M31 17h5l4 6h-9z" fill="${c}"/>`+rodas([13,35]),
-  `<path d="M4 25l8-2 5-8h15l6 8 7 2v8H4z" fill="#e6ebff"/><path d="M18 18h13l4 5H15z" fill="${c}"/><rect x="19" y="9" width="5" height="5" fill="#ff5252"/><rect x="24" y="9" width="5" height="5" fill="${c}"/>`+rodas([13,36]),
-  `<path d="M3 26h42l-6 11H9z" fill="#e6ebff"/><rect x="11" y="17" width="9" height="8" fill="#ff7a59"/><rect x="21" y="17" width="9" height="8" fill="#3ee89a"/><rect x="33" y="11" width="6" height="14" fill="${k}"/>`,
-  `<path d="M24 4c3 0 3 5 3 11l18 10v5l-18-5v9l6 4v3l-9-2-9 2v-3l6-4v-9L3 30v-5l18-10c0-6 0-11 3-11z" fill="#e6ebff"/>`];
- return `<svg viewBox="0 0 48 44" aria-hidden="true">${art[t]}</svg>`;
+  '<path d="M2 7h11v10.500H9.800M13 11h4l3 3.500v3h-1.200M2 7v10.500h2.200M13.800 17.500h1.400"/>'+rodas([8,17]),
+  '<path d="M2 6h13v11.500H9.800M2 6v11.500h2.200M13.800 17.500h1.400"/>'+cabine+rodas([8,19]),
+  '<path d="M1 5h14v12.500h-1M1 5v12.500h1.200"/>'+cabine+rodas([4,12,19]),
+  '<path d="M1 7h6v8H1zM9 7h6v8H9z"/>'+cabine+rodas([4,12,19]),
+  '<path d="M1 8h3.500v7H1zM6 8h3.500v7H6zM11 8h3.500v7H11z"/>'+cabine+rodas([4,12,19]),
+  '<path d="M3 17.500H2V7h13l6 6v4.500h-1M7.800 17.500h8.400M14 7v6h7"/>'+rodas([6,18]),
+  '<path d="M3 17.500H2v-5l3-1 3-4h8l3 4 3 1v5h-1M7.800 17.500h8.400M8 11.500h8M11 7.500V5h2v2.500"/>'+rodas([6,18]),
+  '<path d="M3 13h18l-3 6H6zM7 13V9h8v4M12 9V4h3"/>',
+  '<path d="M12 2c1.500 0 1.500 2 1.500 5.500l8.500 5v2l-8.500-2.500v5l3 2.500v1.500L12 20l-4.500 1v-1.500l3-2.500v-5L2 14.500v-2l8.500-5C10.500 4 10.500 2 12 2z"/>'];
+ return `<svg class="linhas" viewBox="0 0 24 24" aria-hidden="true">${art[t]||art[1]}</svg>`;
 }
 const feito={};
 let desenhado=0;
@@ -912,9 +921,18 @@ function oficina(){
   const trava=level()<OFN;
   h+=`<div class="card"><div class="g"><b class="t">Oficina própria</b><div class="mut">Compre peças e faça o serviço mais barato. Mecânico: R$ 1.800 por mês.</div><b class="t">${brl(OFI)}</b></div><button data-a="montar" ${trava||S.money<OFI?"disabled":""}>${trava?"Nível "+OFN:S.money<OFI?"Sem saldo":"Montar"}</button></div><p class="mut">Sem oficina própria, os serviços são feitos em oficina terceirizada.</p>`;
  }else{
-  h+=`<h2>Estoque de peças</h2>`+Object.entries(PECAS).map(([k,p])=>`<div class="card"><div class="g"><b class="t">${p[1]}</b><div class="mut">${S.estoque[k]} em estoque · ${brl(precoPeca(k))} cada</div></div>${[1,5].map(n=>`<button class="sec" data-a="peca" data-t="${k}" data-i="${n}" ${S.money<precoPeca(k)*n?"disabled":""}>+${n}</button>`).join("")}</div>`).join("");
+  const terrestres=S.fleet.filter(terra);
+  h+=`<h2>Estoque de peças</h2><p class="mut">Caixa: ${brl(S.money)}</p>`+Object.entries(PECAS).map(([k,p])=>{
+   const tem=S.estoque[k],un=precoPeca(k),revisao=terrestres.reduce((t,f)=>t+qtd(f),0);
+   const urgente=terrestres.filter(f=>saude(f,k)<40).reduce((t,f)=>t+qtd(f),0),minimo=Math.max(urgente,...terrestres.map(qtd)),falta=Math.max(0,minimo-tem);
+   const selo=!tem?'<span class="saude ruim">Esgotado</span>':falta?'<span class="saude media">Crítico</span>':"";
+   const bt=(n,nome,c="sec")=>`<button class="${c}" data-a="peca" data-t="${k}" data-i="${n}" ${S.money<un*n?"disabled":""}>${nome}<small>${S.money<un*n?"Sem saldo · ":""}${brl(un*n)}</small></button>`;
+   return `<div class="card peca"><div class="topov"><div class="g"><b class="t">${p[1]}</b><div class="mut">${tem} em estoque · ${brl(un)} cada</div></div>${selo}</div><div class="mut">Revisão de toda a frota: ${revisao} un.${urgente?" · urgente agora: "+urgente+" un.":""}</div><div class="botoesv">${bt(1,"+1")}${bt(5,"+5")}${falta?bt(falta,"Repor +"+falta,""):""}</div></div>`;
+  }).join("");
  }
- h+=`<h2>Manutenção da frota</h2>`+S.fleet.map((f,i)=>`<table><tr class="tot"><td>${V[f.t].n} · ${f.placa}</td><td>${f.trip?"Em viagem":ocupado(f)?`Em serviço <span id="o${i}">${resta(f)}</span>`:"No pátio"}</td></tr>${Object.entries(PECAS).map(([k,p])=>{const v=saude(f,k);return `<tr><td>${parte(f,k)} · ${v}%<div class="meter"><i class="${v<30?"n":""}" style="width:${v}%"></i></div></td><td><button class="sec" data-a="serv" data-t="${k}" data-i="${i}" ${f.trip||v>=100?"disabled":""}>${v>=100?"Em dia":temPeca(f,k)?"Usar "+qtd(f)+(qtd(f)>1?" peças":" peça"):brl(precoFora(f,k))}</button></td></tr>`}).join("")}</table>`).join("");
+ // parados que precisam de serviço primeiro, depois em serviço, em viagem e em dia
+ const ordem=f=>f.trip?2:ocupado(f)?1:pior(f)<100?0:3;
+ h+=`<h2>Manutenção da frota</h2>`+S.fleet.map((f,i)=>[f,i]).sort((a,b)=>ordem(a[0])-ordem(b[0])||pior(a[0])-pior(b[0])).map(([f,i])=>`<table><tr class="tot"><td>${V[f.t].n}<div><span class="tag">${f.placa}</span></div></td><td>${f.trip?"Em viagem":ocupado(f)?`Em serviço <span id="o${i}">${resta(f)}</span>`:"No pátio"}<div>${saudeSelo(pior(f))}</div></td></tr>${Object.entries(PECAS).map(([k,p])=>{const v=saude(f,k);return `<tr><td>${parte(f,k)} · ${v}%<div class="meter"><i class="${v<30?"n":""}" style="width:${v}%"></i></div></td><td><button class="sec" data-a="serv" data-t="${k}" data-i="${i}" ${f.trip||v>=100?"disabled":""}>${v>=100?"Em dia":temPeca(f,k)?"Usar "+qtd(f)+(qtd(f)>1?" peças":" peça"):brl(precoFora(f,k))}</button></td></tr>`}).join("")}</table>`).join("");
  $("ofi").innerHTML=h;
 }
 function telaEquipe(){
@@ -974,19 +992,25 @@ function render(){
  if(novo){folha();return}
  const l=level();
  $("nome").innerHTML=esc(S.empresa);
- $("money").textContent=(tab==="jobs"||tab==="fin")&&Math.abs(S.money)>=1e6?(S.money/1e6).toLocaleString("pt-BR",{maximumFractionDigits:1})+" mi":brl(S.money).replace("R$\u00a0","");$("level").textContent=l;$("sedetxt").textContent="Sede: "+S.sede;
+ $("money").textContent=["jobs","fin","fleet","ofi","shop"].includes(tab)&&Math.abs(S.money)>=1e6?(S.money/1e6).toLocaleString("pt-BR",{maximumFractionDigits:1})+"M":brl(S.money).replace("R$\u00a0","");$("level").textContent=l;$("sedetxt").textContent="Sede: "+S.sede;
  const next=LV[l];
  $("done").innerHTML=next?`<span class="fase">${fase(l)} · </span>${S.xp}/${next} XP`:fase(l);
  $("anel").style.setProperty("--xp",next?(S.xp-LV[l-1])/(next-LV[l-1])*100:100);
- document.body.classList.toggle("compacto",tab==="jobs"||tab==="fin");
+ document.body.classList.toggle("compacto",["jobs","fin","fleet","ofi","shop"].includes(tab));
  for(const t of ["home","jobs","map","fleet","shop","fin","ofi"])$("s-"+t).hidden=t!==tab;
  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===(tab==="shop"||tab==="ofi"?"fleet":tab)));
- $("fleet").innerHTML=S.fleet.map((f,i)=>{
-  const v=V[f.t];
-  const info=ocupado(f)?`<div class="mut">Em manutenção · <span id="s${i}">${resta(f)}</span></div>`:f.trip?`<div class="mut">${f.trip.city} · <span id="t${i}"></span></div><div class="bar"><i id="p${i}"></i></div>`
-   :`<div class="mut">${pior(f)<=0?"Parado: precisa de manutenção":pior(f)<30?"Manutenção urgente":"Disponível"} · condição ${pior(f)}%</div>`;
-  return `<div class="card"><div class="ico">${icon(V[f.t].ic)}</div><div class="g"><b class="t">${v.n}</b> <span class="tag">${f.placa}</span><div class="mut">${v.ano} · ${v.tipo}</div>${navio(f)&&PORTOS[f.porto]?`<div class="mut">⚓ ${PORTOS[f.porto].n}</div>${!f.trip&&!ocupado(f)&&meusPortos().length>1?`<button class="sec" data-a="mudarporto" data-i="${i}">Mudar de porto</button> `:""}`:""}${info}${!f.trip&&!ocupado(f)&&(!carrega(f)||S.fleet.filter(carrega).length>1)?`<button class="sec" data-a="vender" data-i="${i}">${vender===i?"Confirmar":"Vender"} ${brl(v.price*.6)}</button>`:""}</div>${!f.trip&&pior(f)<100?`<button class="sec" data-a="tab" data-t="ofi">Oficina</button>`:""}</div>`;
+  const grupos=[["todos","Todos",()=>true],["rua","Na estrada",f=>!!f.trip],["prontos","Prontos",f=>!f.trip&&!ocupado(f)&&pior(f)>=30],["manut","Manutenção",f=>!f.trip&&(ocupado(f)||pior(f)<30)]];
+ const passa=(grupos.find(g=>g[0]===grupoFrota)||grupos[0])[2];
+ const cartoes=S.fleet.map((f,i)=>{
+  if(!passa(f))return "";
+  const v=V[f.t],c=pior(f),parado=!f.trip&&!ocupado(f);
+  const info=ocupado(f)?`<div class="estado">Em manutenção · <span id="s${i}">${resta(f)}</span></div>`:f.trip?`<div class="estado">${f.trip.city}</div><div class="linha mut"><span id="t${i}"></span><span>livre às ${hora(f.trip.end)}</span></div><div class="bar"><i id="p${i}"></i></div>`
+   :`<div class="estado">${c<=0?"Parado: precisa de manutenção":c<30?"Manutenção urgente":"Pronto no pátio"}</div>`;
+  const porto=navio(f)&&PORTOS[f.porto]?`<div class="mut">${PORTOS[f.porto].n}</div>`:"";
+  const botoes=(porto&&parado&&meusPortos().length>1?`<button class="sec" data-a="mudarporto" data-i="${i}">Mudar de porto</button>`:"")+(!f.trip&&c<100?`<button class="sec" data-a="tab" data-t="ofi">Oficina</button>`:"")+(parado&&(!carrega(f)||S.fleet.filter(carrega).length>1)?`<button class="sec" data-a="vender" data-i="${i}">${vender===i?"Confirmar":"Vender"} ${brl(v.price*.6)}</button>`:"");
+  return `<div class="card veic"><div class="topov"><div class="ico">${icon(v.ic)}</div><div class="g"><b class="t">${v.n}</b><div class="mut"><span class="tag">${f.placa}</span>${v.ano} · ${v.tipo}</div></div>${saudeSelo(c)}</div>${porto}${info}${botoes?`<div class="botoesv">${botoes}</div>`:""}</div>`;
  }).join("");
+ $("fleet").innerHTML=`<div class="chips">${grupos.map(([k,n,fn])=>`<button class="${grupoFrota===k?"":"sec"}" data-a="grupo" data-t="${k}">${n} ${S.fleet.filter(fn).length}</button>`).join("")}</div>`+(cartoes||'<p class="mut">Nenhum veículo neste filtro.</p>');
  cargas();
  const cheia=emTerra()>=vagas(l);
  const inf=INFRA[loja],dono=inf&&inf.campo&&S[inf.campo];
@@ -1024,6 +1048,7 @@ document.addEventListener("click",e=>{
  if(a==="sub")sub=b.dataset.t;
  if(a==="modo"){modo=b.dataset.t;aberta=0}
  if(a==="filtro"){filtro=b.dataset.t;painel=""}
+ if(a==="grupo"){grupoFrota=b.dataset.t;render();return}
  if(a==="valor"){toast(b.dataset.t);return}
  if(a==="detalhes")aberta=aberta===+b.dataset.j?0:+b.dataset.j;
  if(a==="ordem"){ordem=+b.dataset.t;painel=""}
@@ -1033,7 +1058,7 @@ document.addEventListener("click",e=>{
  if(a==="recusar"){S.jobs=S.jobs.filter(j=>j.id!==+b.dataset.j);S.prox=Date.now()+8000;fill()}
  if(a==="era")loja=b.dataset.t;
  if(a==="montar"&&!S.oficina&&S.money>=OFI&&level()>=OFN){S.money-=OFI;S.oficina=true;lanca("Montagem da oficina diesel",-OFI,"inv");toast("Oficina diesel montada")}
- if(a==="peca"&&S.oficina){const k=b.dataset.t,v=precoPeca(k)*i;if(S.money>=v){S.money-=v;S.estoque[k]+=i;lanca("Peças · "+PECAS[k][1]+" ("+i+")",-v,"manut")}}
+ if(a==="peca"&&S.oficina){const k=b.dataset.t,v=precoPeca(k)*i;if(S.money>=v){S.money-=v;S.estoque[k]+=i;lanca("Peças · "+PECAS[k][1]+" ("+i+")",-v,"manut");toast("+"+i+" "+PECAS[k][1]+" · "+brl(v)+" · caixa "+brl(S.money))}}
  if(a==="serv"&&S.fleet[i]&&servico(S.fleet[i],b.dataset.t))toast("Serviço iniciado · "+S.fleet[i].placa)
  if(a==="follow"){follow=follow===i?null:i;view=null;if(tab!=="map"){tab="map";follow=i}}
  if(a==="zoom"&&cam){zoom(i>0?.5:2);return}
