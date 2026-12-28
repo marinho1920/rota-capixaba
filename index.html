@@ -251,6 +251,18 @@ body.grande #folha>div{max-height:calc(100% / 1.12)}
 .bloco button.risco{background:transparent;color:var(--bad);border:1px solid var(--bad);box-shadow:none}
 .bloco button.risco.cheio{background:var(--bad);color:#2a0505}
 .perigo{border:1px solid var(--bad);background:#ff6b6b14;border-radius:10px;padding:10px;margin-top:6px}.perigo p{margin:4px 0;font-size:13px}
+/* resumo */
+.tele .linha{white-space:nowrap}
+.kpis.curtos .kpi b{white-space:nowrap;font-size:clamp(15px,4.8vw,18px)}.kpis.curtos .kpi span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.viagem .selo{margin-bottom:4px}.escolta{display:inline-block;border:1px solid var(--hi);color:var(--hi);border-radius:99px;padding:0 8px;font-size:12px;font-weight:700;margin:2px 0}
+/* mapa */
+.map .tela{position:relative}
+.map .atalhos{position:static;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px;background:var(--card)}
+.map .atalhos button{margin:0;box-shadow:none}
+.map.full{display:flex;flex-direction:column}.map.full .tela{flex:1;min-height:0}
+.map.full .atalhos{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+.legenda{display:flex;gap:16px;font-size:12px;color:var(--mut);margin:2px 0}.legenda span{display:flex;align-items:center;gap:6px}
+.legenda i{width:24px;border-top:3px solid var(--hi)}.legenda i.ar{border-top-style:dashed}.legenda i.mar{border-top-style:dotted}
 </style>
 </head>
 <body>
@@ -266,7 +278,7 @@ body.grande #folha>div{max-height:calc(100% / 1.12)}
 <section id="s-ofi" hidden><div class="par"><button class="sec" data-a="tab" data-t="fleet">Caminhões</button><button class="" data-a="tab" data-t="ofi">Oficina</button></div><div id="ofi"></div></section>
 <section id="s-home" hidden><div id="home"></div></section>
 <section id="s-jobs"><div id="jobs"></div></section>
-<section id="s-map" hidden><h2>Mapa</h2><div class="map" id="mapbox"><svg id="map" viewBox="0 0 360 400" role="img" aria-label="Mapa interativo"><g id="tiles"></g><g id="over"></g><g id="frota"></g></svg><div class="ctrl"><button data-a="zoom" data-i="1" aria-label="Aproximar">+</button><button data-a="zoom" data-i="-1" aria-label="Afastar">−</button><button data-a="full" id="full">Tela cheia</button></div><div class="atalhos"><button data-a="ver" data-t="sede">Sede</button><button data-a="ver" data-t="auto">Frota</button><button data-a="ver" data-t="br">Brasil</button><button data-a="ver" data-t="mundo">Mundo</button></div><div class="cred" id="cred" hidden>© <a href="https://www.openstreetmap.org/copyright" target="_blank">colaboradores do OpenStreetMap</a></div></div><p class="mut">Arraste para mover e use dois dedos para aproximar. Os nomes de cidades e países aparecem com internet.</p><div id="track"></div></section>
+<section id="s-map" hidden><h2>Mapa</h2><div class="map" id="mapbox"><div class="tela"><svg id="map" viewBox="0 0 360 400" role="img" aria-label="Mapa interativo"><g id="tiles"></g><g id="over"></g><g id="frota"></g></svg><div class="ctrl"><button data-a="zoom" data-i="1" aria-label="Aproximar">+</button><button data-a="zoom" data-i="-1" aria-label="Afastar">−</button><button data-a="full" id="full">Tela cheia</button></div><div class="cred" id="cred" hidden>© <a href="https://www.openstreetmap.org/copyright" target="_blank">colaboradores do OpenStreetMap</a></div></div><div class="atalhos"><button data-a="ver" data-t="sede">Sede</button><button data-a="ver" data-t="auto">Frota</button><button data-a="ver" data-t="br">Brasil</button><button data-a="ver" data-t="mundo">Mundo</button></div></div><div class="legenda"><span><i></i>Estrada</span><span><i class="ar"></i>Avião</span><span><i class="mar"></i>Navio</span></div><p class="mut">Toque num veículo para ver o destino, ou num grupo (ex.: 5×) para aproximar.</p><div id="track"></div></section>
 <section id="s-fleet" hidden><div class="par"><button class="" data-a="tab" data-t="fleet">Caminhões</button><button class="sec" data-a="tab" data-t="ofi">Oficina</button></div><button class="wide" data-a="tab" data-t="shop">Comprar veículos</button><div id="fleet"></div></section>
 <section id="s-shop" hidden><h2>Aquisição de veículos</h2><div id="shop"></div></section>
 </main>
@@ -656,7 +668,12 @@ function buscaRota(n){
  }).catch(()=>{});
 }
 const route=n=>RUAS[n]||[HUB,P(...CIDADES[n])];
-const rota=t=>CIDADES[t.de]?[P(...CIDADES[t.de]),P(...CIDADES[t.city])]:route(t.city);
+function arco(a,b){
+ const dx=b[0]-a[0],dy=b[1]-a[1];let nx=dy,ny=-dx;if(ny>0){nx=-nx;ny=-ny}
+ const c=[(a[0]+b[0])/2+nx*.22,(a[1]+b[1])/2+ny*.22];
+ return Array.from({length:33},(_,k)=>{const t=k/32,u=1-t;return [u*u*a[0]+2*u*t*c[0]+t*t*b[0],u*u*a[1]+2*u*t*c[1]+t*t*b[1]]});
+}
+const rota=t=>{const de=CIDADES[t.de]?P(...CIDADES[t.de]):null;if(MUNDO[t.city])return arco(de||HUB,P(...CIDADES[t.city]));return de?[de,P(...CIDADES[t.city])]:route(t.city)};
 function drawTiles(vx,vy,vw){
  const n=Math.max(2,Math.min(18,Math.round(Math.log2(W*($("map").clientWidth||360)/(vw*256))))),t=W/2**n,out=[],max=2**n-1;
  for(let x=Math.max(0,Math.floor(vx/t));x<=Math.min(max,Math.floor((vx+vw)/t));x++)for(let y=Math.max(0,Math.floor(vy/t));y<=Math.min(max,Math.floor((vy+vw/asp())/t));y++)out.push([x,y]);
@@ -670,7 +687,19 @@ const DIVISAS=[
 [[-40.6,-18],[-40.2,-16.5],[-41.2,-15.7],[-43,-14.6],[-46,-14.8]],
 [[-41.7,-21.2],[-42.4,-21.8],[-43.6,-22.1],[-44.7,-22.4],[-45.8,-22.9],[-46.4,-22.4],[-47,-21.4],[-47.2,-20],[-48.5,-20]]].map(line);
 const UF=[["BAHIA",-41.5,-13.8],["MINAS GERAIS",-44.3,-18.4],["ES",-40.85,-19.15],["RJ",-42.4,-22.35],["SÃO PAULO",-49,-21.8],["GOIÁS",-49.8,-15.8],["PARANÁ",-51,-24.8],["RS",-53,-29.3],["PE",-37.5,-8.4],["CE",-39.6,-5.3]];
-let follow=null,view=null,cam=null;
+let follow=null,view=null,cam=null,toque=null,marcas=[];
+// toque curto: veículo mostra o destino; grupo aproxima
+function tocar(x,y){
+ const el=$("map"),r=el.getBoundingClientRect(),u=cam.w/r.width,px=cam.x+(x-r.left)*u,py=cam.y+(y-r.top)*u;
+ let alvo=null,d=26*u;
+ for(const g of marcas){const k=Math.hypot(g.p[0]-px,g.p[1]-py);if(k<d){d=k;alvo=g}}
+ if(!alvo){toque=null;drawMap();return}
+ if(alvo.ids.length===1){toque=toque===alvo.ids[0]?null:alvo.ids[0];drawMap();return}
+ const pts=alvo.ids.map(i=>pos(S.fleet[i])),w=box(pts,.12)[2];
+ // veículos no mesmo ponto não se separam com zoom: passa um por vez
+ if(w<=.12&&cam.w<=.5){const n=alvo.ids.indexOf(toque);toque=alvo.ids[(n+1)%alvo.ids.length];drawMap();return}
+ toque=null;const [bx,by]=box(pts,.12);mover(bx+w/2,by+w/.9/2,Math.max(.12,Math.min(w*1.2,cam.w/2.5)));
+}
 const asp=()=>{const e=$("map");return e.clientWidth&&e.clientHeight?e.clientWidth/e.clientHeight:.9};
 function mover(cx,cy,w){
  w=Math.min(W*1.1,Math.max(.12,w));follow=null;
@@ -691,11 +720,14 @@ function ver(t){
 const dedos=new Map();
 function gestos(){
  const el=$("map");if(!el.addEventListener)return;
+ let ini=null;
  const solta=e=>dedos.delete(e.pointerId);
- el.addEventListener("pointerdown",e=>{dedos.set(e.pointerId,[e.clientX,e.clientY]);try{el.setPointerCapture(e.pointerId)}catch(x){}});
- el.addEventListener("pointerup",solta);el.addEventListener("pointercancel",solta);el.addEventListener("lostpointercapture",solta);
+ el.addEventListener("pointerdown",e=>{ini=dedos.size?null:[e.clientX,e.clientY];dedos.set(e.pointerId,[e.clientX,e.clientY]);try{el.setPointerCapture(e.pointerId)}catch(x){}});
+ el.addEventListener("pointerup",e=>{const toquei=ini&&dedos.size===1&&Math.hypot(e.clientX-ini[0],e.clientY-ini[1])<8;solta(e);ini=null;if(toquei&&cam)tocar(e.clientX,e.clientY)});
+ el.addEventListener("pointercancel",solta);el.addEventListener("lostpointercapture",solta);
  el.addEventListener("pointermove",e=>{
   if(!dedos.has(e.pointerId)||!cam)return;
+  if(ini&&dedos.size===1&&Math.hypot(e.clientX-ini[0],e.clientY-ini[1])<8)return;
   const antes=[...dedos.values()];dedos.set(e.pointerId,[e.clientX,e.clientY]);const agora=[...dedos.values()];
   const meio=a=>a.length>1?[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2]:a[0],vao=a=>Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);
   const m0=meio(antes),m1=meio(agora),u=cam.w/el.clientWidth;
@@ -764,16 +796,30 @@ function drawMap(){
  }
  // desenha só os pontos da estrada que fazem diferença neste zoom
  const enxuga=a=>{const o=[a[0]];for(const q of a){const u=o[o.length-1];if(Math.hypot(q[0]-u[0],q[1]-u[1])>2*z)o.push(q)}o.push(a[a.length-1]);return o};
- for(const f of go){const r=enxuga(rota(f.trip));h+=path(r,f===alvo||!alvo?"#111":"#fff",8)+path(r,f===alvo||!alvo?CORES[S.cor][0]:"#888",4.5)}
- for(const k of meusPortos()){const p=P(...PORTOS[k].pos);h+=`<circle cx="${p[0]}" cy="${p[1]}" r="${6*z}" fill="#2f6fe4" stroke="#fff" stroke-width="${2*z}"/>`+txt([p[0],p[1]-10*z],PORTOS[k].n.replace(/^Porto d[eo] /,"⚓ "),"#111",11)}
+ const marcado=alvo||(toque!==null&&S.fleet[toque]&&S.fleet[toque].trip?S.fleet[toque]:null),cor=CORES[S.cor][0];
+ // estrada: linha cheia; avião: arco tracejado; navio: arco pontilhado
+ for(const f of go){const r=enxuga(rota(f.trip)),ativo=!marcado||f===marcado,m=V[f.t].modo,longe=!!MUNDO[f.trip.city];
+  const traco=longe?`stroke-dasharray="${(m==="mar"?[1,8]:[11,7]).map(v=>v*z).join(" ")}"`:"";
+  h+=path(r,ativo?"#111":"#fff",longe?6:8,longe?`opacity=".55"`:"")+path(r,ativo?cor:"#888",longe?3.5:4.5,traco)}
+ for(const k of meusPortos()){const p=P(...PORTOS[k].pos);h+=`<circle cx="${p[0]}" cy="${p[1]}" r="${6*z}" fill="#2f6fe4" stroke="#fff" stroke-width="${2*z}"/>`+(vw<600?txt([p[0],p[1]-10*z],PORTOS[k].n.replace(/^Porto d[eo] /,"⚓ "),"#111",11):"")}
  h+=`<circle cx="${HUB[0]}" cy="${HUB[1]}" r="${9*z}" fill="${CORES[S.cor][0]}" stroke="#111" stroke-width="${3*z}"/>`+txt([HUB[0],HUB[1]+22*z],S.sede.split("/")[0],"#111",13);
- for(const f of go){const r=rota(f.trip),p=r[r.length-1];h+=`<rect x="${p[0]-6*z}" y="${p[1]-6*z}" width="${12*z}" height="${12*z}" fill="#111" stroke="#fff" stroke-width="${3*z}"/>`+bolha(p,f.trip.city,"#111","#fff")}
- let m="";
+ for(const f of go){const r=rota(f.trip),p=r[r.length-1],q=(f===marcado?7:4)*z;h+=`<rect x="${p[0]-q}" y="${p[1]-q}" width="${2*q}" height="${2*q}" fill="#111" stroke="#fff" stroke-width="${2*z}"/>`}
+ // agrupa veículos que ficariam encavalados; o marcado fica sempre sozinho
+ marcas=[];
  S.fleet.forEach((f,i)=>{
-  if(!f.trip)return;const p=pos(f),sel=f===alvo;
-  m+=`<circle cx="${p[0]}" cy="${p[1]}" r="${(sel?18:14)*z}" fill="#fff" stroke="${sel?"#ffc62e":"#111"}" stroke-width="${3*z}"/><text x="${p[0]}" y="${p[1]+6*z}" text-anchor="middle" font-size="${(sel?19:15)*z}">${i+1}</text>`;
-  if(sel)m+=bolha([p[0],p[1]-8*z],left(f),"#ffc62e","#111");
+  if(!f.trip)return;const p=pos(f);
+  const g=f!==marcado&&marcas.find(g=>!g.so&&Math.hypot(g.p[0]-p[0],g.p[1]-p[1])<34*z);
+  if(g)g.ids.push(i);else marcas.push({p,ids:[i],so:f===marcado});
  });
+ let m="";
+ for(const g of [...marcas].sort((a,b)=>a.so-b.so)){
+  const p=g.p;
+  if(g.ids.length>1){m+=`<circle cx="${p[0]}" cy="${p[1]}" r="${18*z}" fill="#112a55" stroke="${cor}" stroke-width="${4*z}"/><text x="${p[0]}" y="${p[1]+5.5*z}" text-anchor="middle" font-size="${15*z}" font-weight="700" fill="#fff">${g.ids.length}×</text>`;continue}
+  const i=g.ids[0],f=S.fleet[i];
+  m+=`<circle cx="${p[0]}" cy="${p[1]}" r="${(g.so?18:14)*z}" fill="${g.so?cor:"#fff"}" stroke="#111" stroke-width="${3*z}"/><text x="${p[0]}" y="${p[1]+5*z}" text-anchor="middle" font-size="${(g.so?17:14)*z}" font-weight="700">${i+1}</text>`;
+  if(g.so){const t=f.placa+" → "+f.trip.city.split("/")[0]+" · "+left(f),meia=(t.length*7.5+18)*z/2;
+   m+=bolha([Math.min(vx+vw-meia,Math.max(vx+meia,p[0])),Math.max(vy+40*z,p[1]-8*z)],t,"#111","#fff")}
+ }
  // só mexe na tela quando algo muda: as estradas ficam paradas, os veículos andam
  const caixa=`${vx} ${vy} ${vw} ${vw/R}`;
  if(caixa!==feito.caixa)$("map").setAttribute("viewBox",feito.caixa=caixa);
@@ -865,7 +911,7 @@ function cargas(){
  }else h+=lista.map(j=>cartaoCarga(j,dono(j),melhor===j,contrato)).join("");
  $("jobs").innerHTML=h;
 }
-let tudo=false;
+let tudo=false,todasViagens=false;
 const hora=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 const plural=(n,um,varios)=>n+" "+(n===1?um:varios);
 function liberacoes(){
@@ -884,13 +930,19 @@ function resumo(){
  const m=S.mes,rua=S.fleet.map((f,i)=>[f,i]).filter(([f])=>f.trip),livres=S.fleet.filter(f=>carrega(f)&&livre(f)).length,r=lucroDe(m);
  const meta=metaMes(),semana=Math.min(4,Math.floor(m.entregas/meta*4)+1),fixo=despesasFixas().reduce((t,x)=>t+x[2],0);
  const card=(t,v,d,c="")=>`<div class="kpi"><span class="mut">${t}</span><b class="${c}">${v}</b><span class="mut">${d}</span></div>`;
- const tele=`<div class="tele"><div class="linha"><span>Mês ${m.n} · Semana ${semana}</span><span class="mut">Diesel <b>${"R$\u00a0"+diesel().toFixed(2).replace(".",",")}</b>/L</span></div><div class="bar"><i style="width:${Math.min(100,m.entregas/meta*100)}%"></i></div><div class="linha mut"><span>Fecha em ${plural(Math.max(0,meta-m.entregas),"entrega","entregas")}</span><span>Custos fixos <b>${brl(fixo)}</b></span></div></div>`;
- const viagens=rua.map(([f,i])=>`<div class="card"><div class="ico">${icon(V[f.t].ic)}</div><div class="g"><b class="t">${f.trip.de||S.sede.split("/")[0]} → ${f.trip.city.split("/")[0]}</b><div class="mut" id="ht${i}"></div><div class="bar"><i id="hp${i}"></i></div><div class="mut">${f.trip.apoio?"Escoltando":"Frete "+brl(f.trip.pay||f.trip.net)} · livre às ${hora(f.trip.end)}</div></div><button class="sec" data-a="follow" data-i="${i}">Mapa</button></div>`).join("");
+ const tele=`<div class="tele"><div class="linha"><span>Mês ${m.n} · Semana ${semana}</span><span class="mut">Diesel <b>${"R$\u00a0"+diesel().toFixed(2).replace(".",",")}</b>/L</span></div><div class="bar"><i style="width:${Math.min(100,m.entregas/meta*100)}%"></i></div><div class="linha mut"><span>Faltam ${plural(Math.max(0,meta-m.entregas),"entrega","entregas")}</span><span>Fixos <b>${brl(fixo)}</b></span></div></div>`;
+ // só os fretes viram cartão; a escolta aparece dentro do frete que ela acompanha
+ const fretes=rua.filter(([f])=>!f.trip.apoio).sort((a,b)=>b[0].trip.start-a[0].trip.start);
+ const apoio=f=>rua.find(([e])=>e.trip.apoio&&e.trip.start===f.trip.start&&e.trip.city===f.trip.city);
+ const nEsc=rua.length-fretes.length;
+ const viagens=(rua.length?`<p class="mut">${plural(fretes.length,"frete","fretes")}${nEsc?" e "+plural(nEsc,"escolta","escoltas"):""} na estrada</p>`:"")+(todasViagens?fretes:fretes.slice(0,4)).map(([f,i],n)=>{const e=apoio(f),v=V[f.t];
+  return `<div class="card viagem"><div class="ico">${icon(v.ic)}</div><div class="g">${n?"":'<span class="selo">Envio mais recente</span>'}<b class="t">${f.trip.de||S.sede.split("/")[0]} → ${f.trip.city.split("/")[0]}</b><div class="mut">${f.placa} · ${v.tipo}</div>${e?`<div class="escolta">Com escolta · ${e[0].placa}</div>`:""}<div class="mut" id="ht${i}"></div><div class="bar"><i id="hp${i}"></i></div><div class="mut">Frete ${brl(f.trip.pay||f.trip.net)} · livre às ${hora(f.trip.end)}</div></div><button class="sec" data-a="follow" data-i="${i}">Mapa</button></div>`}).join("")
+  +(fretes.length>4?`<button class="sec wide" data-a="viagens">${todasViagens?"Ver menos":"Ver todos os "+fretes.length+" fretes"}</button>`:"");
  const patio=livres?plural(livres,"veículo pronto","veículos prontos"):rua.length?"Todos em viagem":"Nenhum veículo disponível";
  const acao=livres?'<button data-a="tab" data-t="jobs">Pegar nova carga</button>':rua.length?"":'<button data-a="tab" data-t="ofi">Ir à oficina</button>';
  const pronto=livres||!rua.length?`<div class="card op"><div class="linha"><div class="g"><b class="t">${patio}</b><div class="mut">${livres?"No pátio em "+S.sede.split("/")[0]:"Confira a manutenção"}</div></div>${acao}</div></div>`:"";
  const u=S.log[0];
- $("home").innerHTML=tele+`<div class="kpis">${card("Na estrada",rua.length+" / "+S.fleet.length,S.fleet.length===1?"veículo":"veículos")}${card("Entregas do mês",m.entregas+" / "+meta,"meta mensal")}${card("Resultado do mês",brl(r),"antes do fechamento",r<0?"neg":"pos")}${card("Entregas no total",S.done,"desde a abertura")}</div>
+ $("home").innerHTML=tele+`<div class="kpis curtos">${card("Na estrada",rua.length+" / "+S.fleet.length,S.fleet.length===1?"veículo":"veículos")}${card("Entregas do mês",m.entregas+" / "+meta,"meta mensal")}${card("Resultado do mês",brl(r),"antes dos fixos",r<0?"neg":"pos")}${card("Entregas no total",S.done,"desde o início")}</div>
  <h2>Operação</h2>${viagens}${pronto}
  <div class="card op"><div class="linha"><div class="g"><b class="t">Equipe</b><div class="mut">${plural(Object.keys(EQUIPE).reduce((t,k)=>t+ativo(k),0),"funcionário ativo","funcionários ativos")}</div></div><button class="sec" data-a="equipe">Gerenciar</button></div></div>
  <h2>Última atualização</h2><button class="card toque" data-a="extrato"><span class="g">${u?`${u[0]}<br><b class="${u[1]<0?"neg":"pos"}">${u[1]>0?"+":""}${brl(u[1])}</b>`:"Nenhum lançamento ainda"}<br><span class="mut">Abrir extrato</span></span><span class="seta">›</span></button>
@@ -1034,11 +1086,11 @@ function render(){
  if(novo){folha();return}
  const l=level();
  $("nome").innerHTML=esc(S.empresa);
- $("money").textContent=["jobs","fin","fleet","ofi","shop"].includes(tab)&&Math.abs(S.money)>=1e6?(S.money/1e6).toLocaleString("pt-BR",{maximumFractionDigits:1})+"M":brl(S.money).replace("R$\u00a0","");$("level").textContent=l;$("sedetxt").textContent="Sede: "+S.sede;
+ $("money").textContent=["jobs","map","fin","fleet","ofi","shop"].includes(tab)&&Math.abs(S.money)>=1e6?(S.money/1e6).toLocaleString("pt-BR",{maximumFractionDigits:1})+"M":brl(S.money).replace("R$\u00a0","");$("level").textContent=l;$("sedetxt").textContent="Sede: "+S.sede;
  const next=LV[l];
  $("done").innerHTML=next?`<span class="fase">${fase(l)} · </span>${S.xp}/${next} XP`:fase(l);
  $("anel").style.setProperty("--xp",next?(S.xp-LV[l-1])/(next-LV[l-1])*100:100);
- document.body.classList.toggle("compacto",["jobs","fin","fleet","ofi","shop"].includes(tab));
+ document.body.classList.toggle("compacto",["jobs","map","fin","fleet","ofi","shop"].includes(tab));
  for(const t of ["home","jobs","map","fleet","shop","fin","ofi"])$("s-"+t).hidden=t!==tab;
  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===(tab==="shop"||tab==="ofi"?"fleet":tab)));
   const grupos=[["todos","Todos",()=>true],["rua","Na estrada",f=>!!f.trip],["prontos","Prontos",f=>!f.trip&&!ocupado(f)&&pior(f)>=30],["manut","Manutenção",f=>!f.trip&&(ocupado(f)||pior(f)<30)]];
@@ -1081,6 +1133,7 @@ document.addEventListener("click",e=>{
  if(a==="tab"){tab=b.dataset.t;scrollTo(0,0)}
  if(a==="extrato"){tab="fin";sub="extrato";scrollTo(0,0)}
  if(a==="tudo")tudo=!tudo;
+ if(a==="viagens")todasViagens=!todasViagens;
  if(a==="folha")painel=b.dataset.t;
  if(a==="corS")S.cor=i;
  if(a==="renomear"){const n=$("novonome").value.trim();if(n){S.empresa=n;$("novonome").value=n;$("novonome").blur();toast("Nome salvo",true)}}
