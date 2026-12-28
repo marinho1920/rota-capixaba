@@ -243,22 +243,22 @@ const carrega=f=>modoDe(V[f.t])!=="escolta";
 const aereo=f=>["mar","ar"].includes(modoDe(V[f.t]));
 const terra=f=>!aereo(f);
 const emTerra=()=>S.fleet.filter(terra).length;
-const INFRA={mar:{n:"Porto",nivel:50},ar:{n:"Aeroporto",nivel:60,compra:15000000,aluguel:220000,campo:"aero"}};
+const INFRA={mar:{n:"Porto",nivel:50},ar:{n:"Aeroporto",nivel:60,compra:30000000,aluguel:440000,campo:"aero"}};
 // grandes portos brasileiros: preço, aluguel, vagas para navios e bônus no frete
 const PORTOS={
- santos:{n:"Porto de Santos",uf:"SP",pos:[-46.31,-23.98],compra:14000000,aluguel:210000,vagas:4,bonus:14},
- itaguai:{n:"Porto de Itaguaí",uf:"RJ",pos:[-43.84,-22.93],compra:12000000,aluguel:180000,vagas:3,bonus:11},
- paranagua:{n:"Porto de Paranaguá",uf:"PR",pos:[-48.51,-25.50],compra:11000000,aluguel:165000,vagas:3,bonus:10},
- riogrande:{n:"Porto de Rio Grande",uf:"RS",pos:[-52.09,-32.08],compra:9500000,aluguel:142000,vagas:3,bonus:8},
- itajai:{n:"Porto de Itajaí",uf:"SC",pos:[-48.65,-26.90],compra:8500000,aluguel:128000,vagas:2,bonus:7},
- vitoria:{n:"Porto de Tubarão",uf:"ES",pos:[-40.24,-20.29],compra:8000000,aluguel:120000,vagas:2,bonus:6},
- suape:{n:"Porto de Suape",uf:"PE",pos:[-34.96,-8.39],compra:7500000,aluguel:112000,vagas:2,bonus:5},
- itaqui:{n:"Porto do Itaqui",uf:"MA",pos:[-44.37,-2.57],compra:7000000,aluguel:105000,vagas:2,bonus:4},
- salvador:{n:"Porto de Salvador",uf:"BA",pos:[-38.51,-12.97],compra:6000000,aluguel:90000,vagas:2,bonus:2},
- pecem:{n:"Porto do Pecém",uf:"CE",pos:[-38.81,-3.53],compra:5000000,aluguel:75000,vagas:1,bonus:0}};
+ santos:{n:"Porto de Santos",uf:"SP",pos:[-46.31,-23.98],compra:28000000,aluguel:420000,vagas:4,bonus:14},
+ itaguai:{n:"Porto de Itaguaí",uf:"RJ",pos:[-43.84,-22.93],compra:24000000,aluguel:360000,vagas:3,bonus:11},
+ paranagua:{n:"Porto de Paranaguá",uf:"PR",pos:[-48.51,-25.50],compra:22000000,aluguel:330000,vagas:3,bonus:10},
+ riogrande:{n:"Porto de Rio Grande",uf:"RS",pos:[-52.09,-32.08],compra:19000000,aluguel:284000,vagas:3,bonus:8},
+ itajai:{n:"Porto de Itajaí",uf:"SC",pos:[-48.65,-26.90],compra:17000000,aluguel:256000,vagas:2,bonus:7},
+ vitoria:{n:"Porto de Tubarão",uf:"ES",pos:[-40.24,-20.29],compra:16000000,aluguel:240000,vagas:2,bonus:6},
+ suape:{n:"Porto de Suape",uf:"PE",pos:[-34.96,-8.39],compra:15000000,aluguel:224000,vagas:2,bonus:5},
+ itaqui:{n:"Porto do Itaqui",uf:"MA",pos:[-44.37,-2.57],compra:14000000,aluguel:210000,vagas:2,bonus:4},
+ salvador:{n:"Porto de Salvador",uf:"BA",pos:[-38.51,-12.97],compra:12000000,aluguel:180000,vagas:2,bonus:2},
+ pecem:{n:"Porto do Pecém",uf:"CE",pos:[-38.81,-3.53],compra:10000000,aluguel:150000,vagas:1,bonus:0}};
 function portos(){
  if(!S.portos)S.portos={};
- // porto antigo: comprado vira Santos; alugado vira Tubarão, que mantém o mesmo aluguel
+ // porto antigo: comprado vira Santos; alugado vira Tubarão
  if(S.porto){S.portos[S.porto==="alugado"?"vitoria":"santos"]=S.porto;delete S.porto}
  return S.portos;
 }
@@ -321,11 +321,25 @@ const lucroDe=m=>m.bruto-CAT.slice(1).reduce((t,c)=>t+m[c],0);
 // Fechamento: cobra as despesas fixas e arquiva o mês
 function despesasFixas(){
  const fixas=[["Salários da operação","sal",S.fleet.reduce((t,f)=>t+({mar:30000,ar:40000}[V[f.t].modo]||1000),0)],["Aluguel e estrutura da sede","sede",250*S.fleet.length],["Seguro da frota","seg",Math.round(S.fleet.reduce((t,f)=>t+V[f.t].price,0)*.01)],["Contabilidade e sistemas","adm",300]];
- for(const k of meusPortos())if(S.portos[k]==="alugado")fixas.push(["Aluguel do "+PORTOS[k].n,"sede",PORTOS[k].aluguel]);
- for(const i of Object.values(INFRA))if(i.campo&&S[i.campo]==="alugado")fixas.push(["Aluguel do "+i.n.toLowerCase(),"sede",i.aluguel]);
  if(S.oficina)fixas.push(["Salário do mecânico","sal",1800]);
  for(const [k,c] of Object.entries(EQUIPE)){const m=membro(k);if(m.q&&m.usou)fixas.push([c.n+(m.q>1?" ("+m.q+")":""),"sal",c.sal*m.q])}
  return fixas;
+}
+// aluguel de porto e aeroporto: uma diária por dia do calendário
+const MAX_DIARIAS=7;
+const diaDeHoje=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
+const alugueis=()=>[...meusPortos().filter(k=>S.portos[k]==="alugado").map(k=>[PORTOS[k].n,PORTOS[k].aluguel]),...Object.values(INFRA).filter(i=>i.campo&&S[i.campo]==="alugado").map(i=>[i.n,i.aluguel])];
+function cobraDiarias(){
+ const hoje=diaDeHoje();
+ if(!S.diaria)S.diaria=hoje;
+ const dias=Math.min(MAX_DIARIAS,hoje-S.diaria);
+ if(dias<=0)return false;
+ S.diaria=hoje;
+ let total=0;
+ for(const [n,v] of alugueis()){S.money-=v*dias;total+=v*dias;lanca((dias>1?dias+" diárias":"Diária")+" · "+n,-v*dias,"sede")}
+ if(total)toast("Aluguel cobrado: "+brl(total)+(dias>1?" ("+dias+" diárias)":""));
+ save();
+ return true;
 }
 function fechaMes(){
  const fixas=despesasFixas();
@@ -476,7 +490,7 @@ function gerente(){
 }
 function tick(){
  if(!S.sede&&S.empresa)return;
- let changed=false;
+ let changed=cobraDiarias();
  for(const f of S.fleet){
   if(f.trip&&Date.now()>=f.trip.end){
    const lv=level();
@@ -887,9 +901,9 @@ function telaEquipe(){
 }
 function listaPortos(l){
  const nivel=INFRA.mar.nivel;
- return `<p class="mut">Compre ou alugue portos (nível ${nivel}). Cada um tem vagas limitadas para navios, e portos maiores pagam fretes mais altos.</p>`+Object.entries(PORTOS).sort((a,b)=>b[1].compra-a[1].compra).map(([k,p])=>{
+ return `<p class="mut">Compre ou alugue portos (nível ${nivel}). Cada um tem vagas limitadas para navios, e portos maiores pagam fretes mais altos. O aluguel é cobrado por diária, uma por dia (no máximo ${MAX_DIARIAS} acumuladas com o jogo fechado).</p>`+Object.entries(PORTOS).sort((a,b)=>b[1].compra-a[1].compra).map(([k,p])=>{
   const dono=portos()[k],bt=(compra,nome)=>`<button class="${compra?"":"sec"}" data-a="porto" data-t="${k}" data-i="${compra}" ${l<nivel||S.money<(compra?p.compra:p.aluguel)?"disabled":""}>${nome}</button>`;
-  return `<div class="card"><div class="g"><b class="t">${p.n} · ${p.uf}</b><div class="mut">${p.vagas} ${p.vagas===1?"vaga":"vagas"} · frete de navio +${p.bonus}%</div><div class="mut">${dono?(dono==="alugado"?"Alugado · "+brl(p.aluguel)+"/mês":"Comprado")+" · "+atracados(k)+"/"+p.vagas+" navios":"Comprar "+brl(p.compra)+" · alugar "+brl(p.aluguel)+"/mês"}</div></div>${dono==="comprado"?"":`<div class="acoes">${bt(1,l<nivel?"Nível "+nivel:"Comprar")}${dono?"":bt(0,"Alugar")}</div>`}</div>`;
+  return `<div class="card"><div class="g"><b class="t">${p.n} · ${p.uf}</b><div class="mut">${p.vagas} ${p.vagas===1?"vaga":"vagas"} · frete de navio +${p.bonus}%</div><div class="mut">${dono?(dono==="alugado"?"Alugado · "+brl(p.aluguel)+" por dia":"Comprado")+" · "+atracados(k)+"/"+p.vagas+" navios":"Comprar "+brl(p.compra)+" · diária "+brl(p.aluguel)}</div></div>${dono==="comprado"?"":`<div class="acoes">${bt(1,l<nivel?"Nível "+nivel:"Comprar")}${dono?"":bt(0,"Alugar")}</div>`}</div>`;
  }).join("")+"<h2>Navios</h2>";
 }
 function admin(){
@@ -938,7 +952,7 @@ function render(){
  cargas();
  const cheia=emTerra()>=vagas(l);
  const inf=INFRA[loja],dono=inf&&inf.campo&&S[inf.campo];
- const cartaoInfra=loja==="mar"?listaPortos(l):!inf?"":`<div class="card"><div class="g"><b class="t">${inf.n} próprio</b><div class="mut">Nível ${inf.nivel} · necessário para operar ${loja==="mar"?"navios":"aviões"}</div><div class="mut">${dono?(dono==="alugado"?"Alugado · "+brl(inf.aluguel)+" por mês":"Comprado"):"Comprar "+brl(inf.compra)+" ou alugar "+brl(inf.aluguel)+"/mês"}</div></div>${dono==="comprado"?"":`<div class="acoes"><button data-a="infra" data-t="${loja}" data-i="1" ${l<inf.nivel||S.money<inf.compra?"disabled":""}>${l<inf.nivel?"Nível "+inf.nivel:"Comprar"}</button>${dono?"":`<button class="sec" data-a="infra" data-t="${loja}" data-i="0" ${l<inf.nivel||S.money<inf.aluguel?"disabled":""}>Alugar</button>`}</div>`}</div>`;
+ const cartaoInfra=loja==="mar"?listaPortos(l):!inf?"":`<div class="card"><div class="g"><b class="t">${inf.n} próprio</b><div class="mut">Nível ${inf.nivel} · necessário para operar ${loja==="mar"?"navios":"aviões"}</div><div class="mut">${dono?(dono==="alugado"?"Alugado · "+brl(inf.aluguel)+" por dia":"Comprado"):"Comprar "+brl(inf.compra)+" ou diária de "+brl(inf.aluguel)}</div></div>${dono==="comprado"?"":`<div class="acoes"><button data-a="infra" data-t="${loja}" data-i="1" ${l<inf.nivel||S.money<inf.compra?"disabled":""}>${l<inf.nivel?"Nível "+inf.nivel:"Comprar"}</button>${dono?"":`<button class="sec" data-a="infra" data-t="${loja}" data-i="0" ${l<inf.nivel||S.money<inf.aluguel?"disabled":""}>Alugar</button>`}</div>`}</div>`;
  $("shop").innerHTML=`<div class="chips">${ERAS.map(([k,n])=>`<button class="${loja===k?"":"sec"}" data-a="era" data-t="${k}">${n}</button>`).join("")}</div>`+cartaoInfra+V.map((v,t)=>[v,t]).filter(([v])=>era(v)===loja).sort((a,b)=>a[0].price-b[0].price).map(([v,t])=>`<div class="card"><div class="ico">${icon(v.ic)}</div><div class="g"><b class="t">${v.n}</b><div class="mut">${v.ano} · ${v.tipo} · nível ${NIVEL[t]}</div><div><span class="tag">${v.modo==="escolta"?"Escolta cargas":v.modo?"Rotas mundiais":v.kg?"Até "+v.kg[1]+" kg":"Frete +"+Math.round((v.bonus-1)*100)+"%"}</span><span class="tag">${(v.fuel*diesel()/6).toFixed(2).replace(".",",")} R$/km</span><span class="tag">Desgaste ${v.desg>1.2?"alto":v.desg>.75?"médio":"baixo"}</span><span class="tag">Oficina ${tempo(v.serv)}</span><span class="tag">${v.modo&&v.modo!=="escolta"?"Viagem a Lisboa "+tempo(duracao(t,7300)):"Viagem a BH "+tempo(duracao(t,520))}</span></div><b class="t money">${brl(v.price)}</b></div><button data-a="buy" data-i="${t}" ${S.money<v.price||level()<NIVEL[t]||(!inf&&cheia)||!temInfra(v.modo)||(v.modo==="mar"&&!portoLivre())?"disabled":""}>${level()<NIVEL[t]?"Nível "+NIVEL[t]:!temInfra(v.modo)?"Falta "+inf.n.toLowerCase():v.modo==="mar"&&!portoLivre()?"Sem vaga no porto":!inf&&cheia?"Frota cheia":S.money<v.price?"Sem saldo":"Comprar"}</button></div>`).join("")
   +(inf?"":`<div class="card"><div class="g"><b class="t">Gerente e funcionários</b><div class="mut">Contrate e gerencie em Equipe</div></div><button data-a="equipe">Abrir</button></div>`);
   admin();oficina();resumo();
@@ -948,7 +962,7 @@ document.addEventListener("click",e=>{
  const b=e.target.closest("button[data-a]");if(!b)return;
  const a=b.dataset.a,i=+b.dataset.i;
  if(a!=="reset")confirmar=false;
- if(CFG.confirmar&&["buy","infra","porto","montar","peca","contratar"].includes(a)&&!confirm("Confirmar: "+(a==="buy"?"comprar "+V[i].n+" por "+brl(V[i].price):a==="porto"?(i?"comprar":"alugar")+" o "+PORTOS[b.dataset.t].n+" por "+brl(i?PORTOS[b.dataset.t].compra:PORTOS[b.dataset.t].aluguel):a==="contratar"?"contratar "+EQUIPE[b.dataset.t].n.toLowerCase()+" por "+brl(EQUIPE[b.dataset.t].adm):a==="montar"?"montar a oficina por "+brl(OFI):a==="peca"?"comprar peças por "+brl(precoPeca(b.dataset.t)*i):(i?"comprar":"alugar")+" o "+INFRA[b.dataset.t].n.toLowerCase())+"?"))return;
+ if(CFG.confirmar&&["buy","infra","porto","montar","peca","contratar"].includes(a)&&!confirm("Confirmar: "+(a==="buy"?"comprar "+V[i].n+" por "+brl(V[i].price):a==="porto"?(i?"comprar":"alugar")+" o "+PORTOS[b.dataset.t].n+" por "+brl(i?PORTOS[b.dataset.t].compra:PORTOS[b.dataset.t].aluguel)+(i?"":" por dia"):a==="contratar"?"contratar "+EQUIPE[b.dataset.t].n.toLowerCase()+" por "+brl(EQUIPE[b.dataset.t].adm):a==="montar"?"montar a oficina por "+brl(OFI):a==="peca"?"comprar peças por "+brl(precoPeca(b.dataset.t)*i):(i?"comprar":"alugar")+" o "+INFRA[b.dataset.t].n.toLowerCase())+"?"))return;
  if(a==="cfg"){const k=b.dataset.t;
   if(k==="volume")CFG.volume=CFG.volume%3+1;
   else if(k==="texto")CFG.texto=1-CFG.texto;
