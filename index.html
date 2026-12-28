@@ -197,6 +197,18 @@ body.semanim *{animation:none!important;transition:none!important}
 .func{display:block}.func .botoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.func .botoes button{flex:1;padding:9px 6px}
 .func .status{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:2px 8px;white-space:nowrap}.func .status.on{color:var(--ok);border-color:var(--ok)}
 .subs button{white-space:nowrap}
+/* empresa */
+.subs{overflow-x:auto;scroll-behavior:smooth;scrollbar-width:none;padding:2px 2px 4px;scroll-padding:0 8px}.subs button{flex:1 0 auto;padding:9px 12px}
+.compacto .hud{top:env(safe-area-inset-top,0px)}
+#fin{font-variant-numeric:tabular-nums;min-width:0}
+button.kpi{text-align:left;color:var(--fg);margin:0;font-weight:500}button.kpi b{white-space:nowrap;overflow:hidden;font-size:clamp(16px,5vw,20px)}
+#fin td:last-child{text-align:right}
+.rolar{overflow-x:auto;max-width:100%;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overscroll-behavior-x:contain;box-shadow:inset -14px 0 12px -12px #7aa2ff66}
+table.dre{margin:0;border:0;width:max-content;min-width:100%;font-size:12px}
+.dre td{text-align:right;white-space:nowrap}
+.dre th{position:sticky;left:0;z-index:1;background:var(--card);text-align:left;font-weight:500;padding:8px 10px;border-top:1px solid var(--line);border-right:1px solid var(--line);width:104px;min-width:104px;max-width:104px;vertical-align:top}
+.dre .tot th{font-weight:700;background:var(--card2)}
+#fin small{font-size:11px}
 </style>
 </head>
 <body>
@@ -287,13 +299,13 @@ const CLIENTES=["Atacadão Central","Bebidas Aurora","Cimento Pedra Forte","Agro
 const placa=()=>{const L=()=>"ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.random()*24|0],N=()=>Math.random()*10|0;return L()+L()+L()+N()+L()+N()+N()};
 const CAT=["bruto","imp","comb","ped","manut","ocorr","sal","sede","seg","adm"];
 const zero=n=>Object.fromEntries([["n",n],["entregas",0],...CAT.map(c=>[c,0])]);
-function lanca(d,v,cat){S.log.unshift([d,v]);S.log.length=Math.min(S.log.length,30);if(cat!=="inv")S.mes[cat]+=Math.abs(v)}
+function lanca(d,v,cat){S.log.unshift([d,v]);S.log.length=Math.min(S.log.length,30);if(cat!=="inv")S.mes[cat]+=Math.abs(v);else S.mes.inv=(S.mes.inv||0)-v}
 const IMPOSTO=.08,pedagio=km=>Math.round(km*.25);
 const EQUIPE={
  ger:{n:"Gerente de logística",nivel:NGER,adm:GER,sal:2500,max:1,d:"Despacha as cargas e cuida da manutenção sozinho."},
  mot:{n:"Motorista experiente",nivel:2,adm:3000,sal:1800,d:"Um por veículo de estrada. Com todos: diesel 10% menor e 30% menos imprevistos."},
  ven:{n:"Vendedor",nivel:3,adm:10000,sal:4000,max:3,d:"Cada um negocia fretes 4% maiores."},
- cont:{n:"Contador",nivel:4,adm:15000,sal:3500,max:1,d:"Imposto sobre o frete cai de 8% para 6%."},
+ cont:{n:"Contador",nivel:4,adm:15000,sal:3500,max:1,d:"Imposto sobre o frete fica 2 pontos menor."},
  sup:{n:"Supervisor de frota",nivel:4,adm:12000,sal:4000,max:1,d:"Veículos desgastam 25% menos."},
  mec:{n:"Mecânico chefe",nivel:4,adm:8000,sal:3000,max:1,d:"Serviços de manutenção 40% mais rápidos."},
  comp:{n:"Comprador",nivel:5,adm:10000,sal:3000,max:1,d:"Peças e oficina terceirizada 10% mais baratas."},
@@ -315,7 +327,18 @@ const foraTerra=(f,j)=>!!j.intl&&!V[f.t].modo;
 const aduana=(f,j)=>foraTerra(f,j)?Math.round(j.km*.5):0;
 const pedagioDe=(f,j)=>pedagio(j.km)*(foraTerra(f,j)?2:1);
 const taxasDe=t=>t.taxas??pedagio(t.km);
-const liquido=(f,j)=>Math.round(frete(f,j)*(1-imposto())-cost(f,j)-pedagioDe(f,j)-aduana(f,j));
+// porte da empresa: os custos de estrutura crescem do nível 10 (zero) ao 60 (cheio)
+const porte=()=>Math.min(1,Math.max(0,(level()-10)/50));
+function custos(f,j){
+ const bruto=frete(f,j),p=porte(),x=t=>Math.round(bruto*t*p);
+ return {
+  imp:Math.round(bruto*(imposto()+.08*p)),
+  comb:Math.max(cost(f,j),x(.24*(1-.1*fracMot(f)))),
+  ped:Math.max(pedagioDe(f,j)+aduana(f,j),x(.06)),
+  manut:x(ativo("sup")?.06:.08),sal:x(.12),seg:x(.04),adm:x(.04),perda:x(.02)};
+}
+const totalCustos=c=>Object.values(c).reduce((t,v)=>t+v,0);
+const liquido=(f,j)=>frete(f,j)-totalCustos(custos(f,j));
 const metaMes=()=>8*Math.max(1,S.fleet.filter(carrega).length);
 const lucroDe=m=>m.bruto-CAT.slice(1).reduce((t,c)=>t+m[c],0);
 // Fechamento: cobra as despesas fixas e arquiva o mês
@@ -432,8 +455,8 @@ const can=(f,j)=>j.placa===f.placa&&!f.trip&&!ocupado(f)&&pior(f)>0&&V[f.t].cap>
 function send(i,id){
  const f=S.fleet[i],k=S.jobs.findIndex(j=>j.id===id);
  if(!f||k<0||!can(f,S.jobs[k]))return;
- const j=S.jobs.splice(k,1)[0],dur=duracao(f.t,j.km)*1000;
- f.trip={de:j.de,ct:j.ct,ev:imprevisto(f,j),xp:xpDe(j.km,j.size),city:j.city,km:j.km,pay:frete(f,j),fuel:cost(f,j),net:frete(f,j)-cost(f,j),taxas:pedagioDe(f,j)+aduana(f,j),start:Date.now(),end:Date.now()+dur};
+ const j=S.jobs.splice(k,1)[0],dur=duracao(f.t,j.km)*1000,c=custos(f,j);
+ f.trip={de:j.de,ct:j.ct,ev:imprevisto(f,j),xp:xpDe(j.km,j.size),city:j.city,km:j.km,pay:frete(f,j),fuel:c.comb,net:frete(f,j)-c.comb,taxas:c.ped,imp:c.imp,op:{manut:c.manut,sal:c.sal,seg:c.seg,adm:c.adm,ocorr:c.perda},start:Date.now(),end:Date.now()+dur};
  if(j.esc){const e=escoltaLivre();e.trip={apoio:true,city:j.city,km:j.km,pay:0,fuel:cost(e,j),net:-cost(e,j),start:f.trip.start,end:f.trip.end}}
  fill();
 }
@@ -495,15 +518,16 @@ function tick(){
   if(f.trip&&Date.now()>=f.trip.end){
    const lv=level();
    if(f.trip.apoio){S.money+=f.trip.net;lanca("Combustível · "+f.placa,f.trip.net,"comb");desgasta(f,f.trip.km,0);f.trip=null;changed=true;continue}
-   const ev=f.trip.ev||{c:0,w:0},ganho=f.trip.net-ev.c;S.money+=ganho;const bruto=f.trip.pay||f.trip.net,imp=Math.round(bruto*imposto()),ped=taxasDe(f.trip);S.money-=imp+ped;
+   const ev=f.trip.ev||{c:0,w:0},ganho=f.trip.net-ev.c;S.money+=ganho;const bruto=f.trip.pay||f.trip.net,imp=f.trip.imp??Math.round(bruto*imposto()),ped=taxasDe(f.trip),op=f.trip.op||{},estrutura=Object.values(op).reduce((t,v)=>t+v,0);S.money-=imp+ped+estrutura;
+   for(const [k,n] of [["manut","Manutenção preventiva"],["sal","Tripulação e diárias"],["seg","Seguro da carga"],["adm","Administração da viagem"],["ocorr","Perdas e avarias"]])if(op[k])lanca(n+" · "+f.placa,-op[k],k);
    lanca("Frete · "+f.trip.city,bruto,"bruto");lanca("Combustível · "+f.placa,f.trip.net-bruto,"comb");lanca("Pedágio · "+f.placa,-ped,"ped");lanca("Impostos sobre o frete",-imp,"imp");if(ev.c)lanca(ev.n+" · "+f.placa,-ev.c,"ocorr");
-   S.done++;S.xp+=f.trip.xp||xpDe(f.trip.km,1);S.mes.entregas++;f.viagens=(f.viagens||0)+1;f.km=(f.km||0)+f.trip.km*2;f.fat=(f.fat||0)+bruto;f.res=(f.res||0)+ganho-imp-ped;
+   S.done++;S.xp+=f.trip.xp||xpDe(f.trip.km,1);S.mes.entregas++;f.viagens=(f.viagens||0)+1;f.km=(f.km||0)+f.trip.km*2;f.fat=(f.fat||0)+bruto;f.res=(f.res||0)+ganho-imp-ped-estrutura;
    desgasta(f,f.trip.km,ev.w);
    let quebrou="";
    if(Math.random()<V[f.t].quebra){const k=["oleo","freio","pneu"][Math.random()*3|0];f[k]=Math.max(0,f[k]-30);quebrou=V[f.t].n+" quebrou peça: "+parte(f,k)+". "}
    const novo=[...V.filter((v,t)=>NIVEL[t]>lv&&NIVEL[t]<=level()).map(v=>v.n),...(lv<NGER&&level()>=NGER?["Gerente"]:[])];
    retorno(level()>lv?[523,659,784,1047]:[660,880],level()>lv?[60,60,120]:80);
-   toast(quebrou+(level()>lv?"Sua empresa agora é: "+fase(level())+"!"+(novo.length>2?" "+novo.length+" novidades liberadas na aba Compras":novo.length?" Liberado: "+novo.join(", "):""):(ev.n?ev.n+" (-"+brl(ev.c)+") · ":"")+"Entrega em "+f.trip.city+": "+brl(ganho-taxasDe(f.trip)-Math.round((f.trip.pay||f.trip.net)*imposto()))+" · +"+(f.trip.xp||xpDe(f.trip.km,1))+" XP"));
+   toast(quebrou+(level()>lv?"Sua empresa agora é: "+fase(level())+"!"+(novo.length>2?" "+novo.length+" novidades liberadas na aba Compras":novo.length?" Liberado: "+novo.join(", "):""):(ev.n?ev.n+" (-"+brl(ev.c)+") · ":"")+"Entrega em "+f.trip.city+": "+brl(ganho-ped-imp-estrutura)+" · +"+(f.trip.xp||xpDe(f.trip.km,1))+" XP"));
    if(f.trip.ct&&S.contrato){
     const c=S.contrato;c.feitas++;
     if(c.feitas>=c.total){S.money+=c.bonus;lanca("Bônus de contrato · "+c.cli,c.bonus,"bruto");toast("Contrato concluído! Bônus de "+brl(c.bonus));S.contrato=null}
@@ -753,6 +777,11 @@ function toast(t,sempre){
 let tab="home",sub="resumo";
 const NOMES={bruto:"Faturamento bruto",imp:"Impostos sobre frete",comb:"Combustível",ped:"Pedágios",manut:"Manutenção e alinhamento",ocorr:"Ocorrências na estrada",sal:"Salários",sede:"Sede e estrutura",seg:"Seguro da frota",adm:"Despesas administrativas"};
 const val=(v,neg)=>`<span class="${v<0||neg&&v?"neg":""}">${neg&&v?"-":""}${brl(v)}</span>`;
+// valores a partir de milhão em formato curto; o toque mostra o valor inteiro
+const curto=v=>{const a=Math.abs(v);if(a<1e6)return brl(v);const [d,u]=a>=1e9?[1e9,"B"]:[1e6,"M"];return (v<0?"-":"")+"R$\u00a0"+(a/d).toLocaleString("pt-BR",{maximumFractionDigits:1,minimumFractionDigits:1})+u};
+const cartao=(t,v,c="")=>`<button class="kpi" data-a="valor" data-t="${t}: ${brl(v)}"><span class="mut">${t}</span><b class="${c}">${curto(v)}</b></button>`;
+// variação contra o mês anterior; em custos, subir é ruim
+const variacao=(a,b,custo)=>{if(!b)return "";const p=Math.round((a-b)/Math.abs(b)*100),bom=custo?p<=0:p>=0;return `<small class="${p?bom?"pos":"neg":"mut"}">${p>0?"▲ +":p<0?"▼ ":""}${p}%</small>`};
 const kpi=(t,v,c="")=>`<div class="kpi"><span class="mut">${t}</span><b class="${c}">${v}</b></div>`;
 let modo="br",filtro="mim",ordem=0,aberta=0;
 const hoje=()=>new Date().toLocaleDateString("sv-SE");
@@ -764,7 +793,7 @@ function cartaoCarga(j,i,top,contrato){
  const porKm="R$\u00a0"+(lucro/j.km).toFixed(2).replace(".",",")+"/km";
  const tipo=j.esc?"Com escolta":j.ct?"Contrato "+(j.feitas+1)+"/"+j.total:contrato?j.total+" viagens":"";
  const lin=(n,val)=>`<div class="linha"><span class="mut">${n}</span><span>${val}</span></div>`;
- const det=aberta===j.id?`<div class="detalhes">${lin("Cliente",j.cli)}${lin("Frete",brl(frete(f,j)))}${lin("Imposto",brl(-Math.round(frete(f,j)*imposto())))}${lin("Combustível",brl(-cost(f,j)))}${lin("Pedágio",brl(-pedagioDe(f,j)))}${foraTerra(f,j)?lin("Taxa de fronteira",brl(-aduana(f,j))):""}${lin("Margem por km",porKm)}${lin("Lucro líquido por minuto",brl(min))}<div class="mut">Estimativa: imprevistos na estrada não entram.</div></div>`:"";
+ const det=aberta===j.id?`<div class="detalhes">${lin("Cliente",j.cli)}${lin("Frete",brl(frete(f,j)))}${[["Impostos","imp"],["Combustível","comb"],["Pedágio e fronteira","ped"],["Manutenção preventiva","manut"],["Tripulação e diárias","sal"],["Seguro da carga","seg"],["Administração","adm"],["Perdas e avarias","perda"]].map(([n,k])=>{const v=custos(f,j)[k];return v?lin(n,brl(-v)):""}).join("")}${lin("Margem por km",porKm)}${lin("Lucro líquido por minuto",brl(min))}<div class="mut">Estimativa: imprevistos na estrada não entram.</div></div>`:"";
  return `<div class="carga${top?" top":""}">
  <div class="linha">${top?`<span class="selo">Melhor por minuto · ${porKm}</span>`:`<span class="mut">${j.cli}</span>`}<span class="tag">${j.esc?"Escolta · ":""}${j.carga}</span></div>
  <h3><span>${j.de||S.sede} →</span> <span>${j.city}</span></h3>
@@ -910,23 +939,32 @@ function admin(){
  const m=S.mes,ant=S.hist[S.hist.length-1],todos=[...S.hist,m];
  const soma=k=>todos.reduce((t,x)=>t+x[k],0),fat=soma("bruto"),lucro=todos.reduce((t,x)=>t+lucroDe(x),0);
  const frota=S.fleet.reduce((t,f)=>t+V[f.t].price*.6,0);
+ const infra=meusPortos().filter(k=>S.portos[k]==="comprado").reduce((t,k)=>t+PORTOS[k].compra,0)+(S.aero==="comprado"?INFRA.ar.compra:0)+(S.oficina?OFI:0);
  let h=`<div class="subs">${[["resumo","Resumo"],["eq","Equipe"],["dre","DRE"],["veic","Frota"],["extrato","Extrato"]].map(([k,n])=>`<button class="${sub===k?"":"sec"}" data-a="sub" data-t="${k}">${n}</button>`).join("")}</div>`;
  if(sub==="eq")h+=telaEquipe();
  if(sub==="resumo"){
   const max=Math.max(1,...todos.map(x=>Math.abs(lucroDe(x))));
-  h+=`<div class="kpis">${kpi("Faturamento",brl(fat))}${kpi("Despesas",brl(fat-lucro))}${kpi("Lucro líquido",brl(lucro),lucro<0?"neg":"pos")}${kpi("Margem líquida",fat?Math.round(lucro/fat*100)+"%":"–")}${kpi("Caixa",brl(S.money),S.money<0?"neg":"")}${kpi("Patrimônio total",brl(S.money+frota))}</div>`
+  const periodo=todos.length>1?"Meses "+todos[0].n+" a "+m.n:"Mês "+m.n,invest=m.inv||0,res=lucroDe(m);
+  const lin=(n,v,c="")=>`<tr class="${c}"><td>${n}</td><td>${val(v)}</td></tr>`;
+  h+=`<p class="mut">${periodo} · toque num cartão para ver o valor inteiro.</p><div class="kpis">${cartao("Faturamento",fat)}${cartao("Despesas",fat-lucro)}${cartao("Lucro líquido",lucro,lucro<0?"neg":"pos")}${kpi("Margem líquida",fat?Math.round(lucro/fat*100)+"%":"–")}${cartao("Caixa",S.money,S.money<0?"neg":"")}${cartao("Patrimônio total",S.money+frota+infra)}</div>`
+  +`<h2>Do lucro ao caixa · mês ${m.n}</h2><table>${lin("Lucro líquido do mês",res)}${lin(invest<0?"Vendas menos compras":"Investido em veículos e estrutura",-invest)}${lin("Efeito no caixa",res-invest,"tot")}</table><p class="mut">O lucro não fica parado: o que você gasta em veículos, portos, aeroporto e oficina sai do caixa e vira patrimônio.</p>`
+  +`<h2>Seu patrimônio</h2><table>${lin("Caixa",S.money)}${lin("Frota (revenda a 60%)",frota)}${lin("Portos, aeroporto e oficina",infra)}${lin("Patrimônio total",S.money+frota+infra,"tot")}</table>`
   +`<h2>Mês ${m.n} · ${m.entregas} de ${metaMes()} entregas</h2><div class="bar"><i style="width:${Math.min(100,m.entregas/metaMes()*100)}%"></i></div><p class="mut">No fechamento entram salários, sede, seguro e contabilidade.</p>`
-  +`<h2>Resultado por mês</h2><table>${todos.slice().reverse().map(x=>`<tr><td>Mês ${x.n}${x===m?" (em aberto)":""}<div class="meter"><i class="${lucroDe(x)<0?"n":""}" style="width:${Math.abs(lucroDe(x))/max*100}%"></i></div></td><td>${val(lucroDe(x))}</td></tr>`).join("")}</table>`;
+  +`<h2>Resultado por mês</h2><table>${todos.map((x,i)=>[x,todos[i-1]]).reverse().map(([x,a])=>`<tr><td>Mês ${x.n}${x===m?" (parcial)":""}<div class="meter"><i class="${lucroDe(x)<0?"n":""}" style="width:${Math.abs(lucroDe(x))/max*100}%"></i></div></td><td>${val(lucroDe(x))}<br>${a?variacao(lucroDe(x),lucroDe(a)):""}</td></tr>`).join("")}</table>`;
  }
  if(sub==="dre"){
-  const linha=(k)=>`<tr><td>${NOMES[k]}</td>${ant?`<td>${val(ant[k],k!=="bruto")}</td>`:""}<td>${val(m[k],k!=="bruto")}</td></tr>`;
-  const tot=(t,f)=>`<tr class="tot"><td>${t}</td>${ant?`<td>${val(f(ant))}</td>`:""}<td>${val(f(m))}</td></tr>`;
+  const cel=(x,i,f,custo,comp,neg)=>`<td>${val(f(x),neg)}${comp&&i?"<br>"+variacao(f(x),f(todos[i-1]),custo):""}</td>`;
+  const linha=k=>`<tr><th>${NOMES[k]}</th>${todos.map((x,i)=>cel(x,i,y=>y[k],k!=="bruto",["bruto","comb","sal"].includes(k),k!=="bruto")).join("")}</tr>`;
+  const tot=(t,f)=>`<tr class="tot"><th>${t}</th>${todos.map((x,i)=>cel(x,i,f,false,true)).join("")}</tr>`;
   const rl=x=>x.bruto-x.imp,lb=x=>rl(x)-x.comb-x.ped-x.manut-x.ocorr;
-  h+=`<h2>Demonstração do resultado</h2><table><tr class="tot"><td></td>${ant?`<td>Mês ${ant.n}</td>`:""}<td>Mês ${m.n}</td></tr>${linha("bruto")}${linha("imp")}${tot("Receita líquida",rl)}${["comb","ped","manut","ocorr"].map(linha).join("")}${tot("Lucro operacional",lb)}${["sal","sede","seg","adm"].map(linha).join("")}${tot("Lucro líquido",lucroDe)}</table><p class="mut">Compra e venda de caminhões não entram no resultado; aparecem no extrato e no patrimônio.</p>`;
+  h+=`<h2>Demonstração do resultado</h2>${todos.length>1?'<p class="mut">⇆ Deslize a tabela para ver os outros meses.</p>':""}<div class="rolar"><table class="dre"><tr class="tot"><th></th>${todos.map(x=>`<td>Mês ${x.n}${x===m?"<br><small class=\"mut\">parcial</small>":""}</td>`).join("")}</tr>${linha("bruto")}${linha("imp")}${tot("Receita líquida",rl)}${["comb","ped","manut","ocorr"].map(linha).join("")}${tot("Lucro operacional",lb)}${["sal","sede","seg","adm"].map(linha).join("")}${tot("Lucro líquido",lucroDe)}</table></div><p class="mut">▲▼ compara com o mês anterior. Compra e venda de veículos não entram no resultado; veja "Do lucro ao caixa" no Resumo.</p>`;
  }
  if(sub==="veic")h+=`<h2>Desempenho da frota</h2>`+S.fleet.map(f=>`<table><tr class="tot"><td>${V[f.t].n} · ${f.placa}</td><td></td></tr><tr><td>Viagens</td><td>${f.viagens||0}</td></tr><tr><td>Km rodados</td><td>${(f.km||0).toLocaleString("pt-BR")}</td></tr><tr><td>Faturamento</td><td>${brl(f.fat||0)}</td></tr><tr><td>Resultado das viagens</td><td>${val(f.res||0)}</td></tr><tr><td>Valor de revenda</td><td>${brl(V[f.t].price*.6)}</td></tr></table>`).join("");
  if(sub==="extrato")h+=`<h2>Últimos lançamentos</h2>`+(S.log.length?`<table>${S.log.map(([d,v])=>`<tr><td>${d}</td><td class="${v<0?"neg":"pos"}">${v>0?"+":""}${brl(v)}</td></tr>`).join("")}</table>`:'<p class="mut">Nenhum lançamento ainda. Despache uma carga para começar.</p>');
- $("fin").innerHTML=h;
+ const fin=$("fin"),abas=fin.querySelector(".subs"),dre=fin.querySelector(".rolar"),xa=abas?abas.scrollLeft:0,xd=dre?dre.scrollLeft:null;
+ fin.innerHTML=h;
+ const na=fin.querySelector(".subs"),nd=fin.querySelector(".rolar");
+ na.scrollLeft=xa;if(nd)nd.scrollLeft=xd??nd.scrollWidth;
 }
 function render(){
  const novo=!S.empresa||!S.sede,cc=CORES[novo?cor:S.cor];
@@ -936,11 +974,11 @@ function render(){
  if(novo){folha();return}
  const l=level();
  $("nome").innerHTML=esc(S.empresa);
- $("money").textContent=tab==="jobs"&&Math.abs(S.money)>=1e6?(S.money/1e6).toLocaleString("pt-BR",{maximumFractionDigits:1})+" mi":brl(S.money).replace("R$\u00a0","");$("level").textContent=l;$("sedetxt").textContent="Sede: "+S.sede;
+ $("money").textContent=(tab==="jobs"||tab==="fin")&&Math.abs(S.money)>=1e6?(S.money/1e6).toLocaleString("pt-BR",{maximumFractionDigits:1})+" mi":brl(S.money).replace("R$\u00a0","");$("level").textContent=l;$("sedetxt").textContent="Sede: "+S.sede;
  const next=LV[l];
  $("done").innerHTML=next?`<span class="fase">${fase(l)} · </span>${S.xp}/${next} XP`:fase(l);
  $("anel").style.setProperty("--xp",next?(S.xp-LV[l-1])/(next-LV[l-1])*100:100);
- document.body.classList.toggle("compacto",tab==="jobs");
+ document.body.classList.toggle("compacto",tab==="jobs"||tab==="fin");
  for(const t of ["home","jobs","map","fleet","shop","fin","ofi"])$("s-"+t).hidden=t!==tab;
  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===(tab==="shop"||tab==="ofi"?"fleet":tab)));
  $("fleet").innerHTML=S.fleet.map((f,i)=>{
@@ -986,6 +1024,7 @@ document.addEventListener("click",e=>{
  if(a==="sub")sub=b.dataset.t;
  if(a==="modo"){modo=b.dataset.t;aberta=0}
  if(a==="filtro"){filtro=b.dataset.t;painel=""}
+ if(a==="valor"){toast(b.dataset.t);return}
  if(a==="detalhes")aberta=aberta===+b.dataset.j?0:+b.dataset.j;
  if(a==="ordem"){ordem=+b.dataset.t;painel=""}
  if(a==="atualizar"){if(S.gratis!==hoje())S.gratis=hoje();else{S.money-=100;lanca("Consulta de cargas",-100,"adm")}if(modo==="ct")S.ofertas=[];else S.jobs=S.jobs.filter(j=>j.ct||(modo==="int")!==!!j.intl);fill()}
