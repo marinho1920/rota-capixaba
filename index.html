@@ -220,13 +220,44 @@ table.dre{margin:0;border:0;width:max-content;min-width:100%;font-size:12px}
 .saude.media{border-color:#ffc62e;color:#ffc62e}.saude.ruim{border-color:var(--bad);color:var(--bad)}
 .veic .estado{margin-top:6px}.veic .linha{font-size:13px}
 .botoesv{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.botoesv button{flex:1;padding:9px 8px;min-width:64px}.botoesv small{display:block;font-weight:500;font-size:11px;opacity:.85}
+/* cor da empresa */
+.hud,.compacto .hud{border-bottom:3px solid var(--hi)}
+nav button[aria-selected=true]{box-shadow:inset 0 3px 0 var(--hi)}
+.card.veic{border-left:4px solid var(--hi)}
+/* configurações */
+#msg{z-index:40}
+body.travado{overflow:hidden}
+#folha{background:#03060df0;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding-top:calc(env(safe-area-inset-top,0px) + 24px)}
+#folha>div{max-height:100%;overscroll-behavior:contain;padding:0 16px calc(40px + env(safe-area-inset-bottom,0px))}
+body.grande #folha>div{max-height:calc(100% / 1.12)}
+#folha>div>.titulo,#folha .escolhas>.titulo{position:sticky;top:0;z-index:2;background:var(--card);margin:0 -16px;padding:14px 16px 8px}
+.bloco .chave{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;background:none;border:0;box-shadow:none;color:var(--fg);padding:10px 0;margin:0;text-align:left;font-weight:500;font-size:15px}
+.chave i{flex:none;width:46px;height:26px;border-radius:99px;background:#2c3961;position:relative;transition:background .2s}
+.chave i:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+.chave[aria-checked=true] i{background:var(--hi)}
+.chave[aria-checked=true] i:after{left:23px;background:#0b1020}
+.campo{padding:8px 0}.campo>span{display:block;margin-bottom:6px}
+.seg{display:grid;gap:3px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.seg button{background:transparent;color:var(--mut);border:0;box-shadow:none;margin:0;padding:8px 4px;border-radius:7px}
+.seg button[aria-pressed=true]{background:var(--card2);color:var(--fg);box-shadow:inset 0 -2px 0 var(--hi)}
+.cores button,.cores button[aria-pressed]{background:var(--c,currentColor);border:0;outline:0;box-shadow:none;color:#0b1020;font-size:20px;font-weight:800;padding:0}
+#folha .cores{margin:4px 5px 12px;gap:16px}
+#folha .cores button{width:40px;height:40px;background:var(--c)}
+.cores button[aria-pressed=true]{box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--fg)}
+.previa{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:10px;padding:8px 10px}
+.previa .anel{width:36px;height:36px;flex:none;border-radius:50%;border:3px solid var(--hi);display:grid;place-items:center;font-weight:700;font-size:13px}
+.previa .faixav{flex:1;min-width:0;border-left:4px solid var(--hi);padding-left:8px}.previa small{display:block;color:var(--mut)}
+.previa .pino{width:14px;height:14px;flex:none;border-radius:50%;background:var(--hi);border:2px solid #111;box-shadow:0 0 0 2px #fff}
+.bloco button.risco{background:transparent;color:var(--bad);border:1px solid var(--bad);box-shadow:none}
+.bloco button.risco.cheio{background:var(--bad);color:#2a0505}
+.perigo{border:1px solid var(--bad);background:#ff6b6b14;border-radius:10px;padding:10px;margin-top:6px}.perigo p{margin:4px 0;font-size:13px}
 </style>
 </head>
 <body>
 <div id="abrir" hidden><h1>Abra sua<br><span>transportadora</span></h1>
 <p class="mut">Você começa como autônomo, com um Mercedes-Benz L 1113 usado e R$ 3.000. Escolha onde fica a sua sede.</p>
 <label for="empresa">Nome da empresa</label><input id="empresa" maxlength="24" placeholder="Ex.: Marinho Transportes" autocomplete="off">
-<label for="uf">Estado da sede</label><select id="uf"></select><label for="cidade">Cidade da sede</label><select id="cidade"></select><div class="mut">Cor da empresa</div><div class="cores"><button data-a="cor" data-i="0" style="background:#ffc62e" aria-label="Cor amarela"></button><button data-a="cor" data-i="1" style="background:#4aa8ff" aria-label="Cor azul"></button><button data-a="cor" data-i="2" style="background:#3ee89a" aria-label="Cor verde"></button><button data-a="cor" data-i="3" style="background:#ff7a59" aria-label="Cor laranja"></button></div>
+<label for="uf">Estado da sede</label><select id="uf"></select><label for="cidade">Cidade da sede</label><select id="cidade"></select><div class="mut">Cor da empresa</div><div class="cores"><button data-a="cor" data-i="0" style="--c:#ffc62e" aria-label="Cor amarela"></button><button data-a="cor" data-i="1" style="--c:#4aa8ff" aria-label="Cor azul"></button><button data-a="cor" data-i="2" style="--c:#3ee89a" aria-label="Cor verde"></button><button data-a="cor" data-i="3" style="--c:#ff7a59" aria-label="Cor laranja"></button></div>
 <button class="wide" data-a="abrir">Abrir empresa</button></div>
 <main>
 <div class="hud"><div class="topo"><div class="badge num" id="anel"><span id="level"></span></div><div class="g"><h1 id="nome">Rota<br><span>Capixaba</span></h1><div class="sub" id="done"></div><div class="sub" id="sedetxt"></div></div><button class="icone" data-a="folha" data-t="ajuda" aria-label="Ajuda e regras"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 113.5 2.3c-.7.3-1 .8-1 1.6M12 17h.01"/></svg></button><button class="icone" data-a="folha" data-t="config" aria-label="Configurações"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div><div class="coin"><small>Seu caixa</small>R$&nbsp;<span class="num" id="money"></span></div></div>
@@ -733,9 +764,9 @@ function drawMap(){
  }
  // desenha só os pontos da estrada que fazem diferença neste zoom
  const enxuga=a=>{const o=[a[0]];for(const q of a){const u=o[o.length-1];if(Math.hypot(q[0]-u[0],q[1]-u[1])>2*z)o.push(q)}o.push(a[a.length-1]);return o};
- for(const f of go){const r=enxuga(rota(f.trip));h+=path(r,"#fff",8)+path(r,f===alvo||!alvo?"#111":"#888",4.5)}
+ for(const f of go){const r=enxuga(rota(f.trip));h+=path(r,f===alvo||!alvo?"#111":"#fff",8)+path(r,f===alvo||!alvo?CORES[S.cor][0]:"#888",4.5)}
  for(const k of meusPortos()){const p=P(...PORTOS[k].pos);h+=`<circle cx="${p[0]}" cy="${p[1]}" r="${6*z}" fill="#2f6fe4" stroke="#fff" stroke-width="${2*z}"/>`+txt([p[0],p[1]-10*z],PORTOS[k].n.replace(/^Porto d[eo] /,"⚓ "),"#111",11)}
- h+=`<circle cx="${HUB[0]}" cy="${HUB[1]}" r="${7*z}" fill="#111" stroke="#fff" stroke-width="${3*z}"/>`+txt([HUB[0],HUB[1]+22*z],S.sede.split("/")[0],"#111",13);
+ h+=`<circle cx="${HUB[0]}" cy="${HUB[1]}" r="${9*z}" fill="${CORES[S.cor][0]}" stroke="#111" stroke-width="${3*z}"/>`+txt([HUB[0],HUB[1]+22*z],S.sede.split("/")[0],"#111",13);
  for(const f of go){const r=rota(f.trip),p=r[r.length-1];h+=`<rect x="${p[0]-6*z}" y="${p[1]-6*z}" width="${12*z}" height="${12*z}" fill="#111" stroke="#fff" stroke-width="${3*z}"/>`+bolha(p,f.trip.city,"#111","#fff")}
  let m="";
  S.fleet.forEach((f,i)=>{
@@ -868,31 +899,42 @@ function resumo(){
 // Painéis de ajuda e configurações
 let painel="";
 let codigo="";
+const ultimoBackup=()=>{try{const t=+localStorage.getItem("rc_backup");return t?new Date(t).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):""}catch(e){return ""}};
 function ajustes(){
- const linha=(n,k,v)=>`<div class="opc"><span>${n}</span><button class="${v==="Desligado"?"sec":""}" data-a="cfg" data-t="${k}">${v}</button></div>`;
- const liga=(n,k)=>linha(n,k,CFG[k]?"Ligado":"Desligado");
+ const chave=(n,k)=>`<button class="chave" role="switch" aria-checked="${!!CFG[k]}" data-a="cfg" data-t="${k}"><span>${n}</span><i></i></button>`;
+ const seg=(n,k,ops,cols)=>`<div class="campo"><span>${n}</span><div class="seg" role="group" aria-label="${n}" style="grid-template-columns:repeat(${cols||ops.length},1fr)">${ops.map(([v,r])=>`<button data-a="cfg" data-t="${k}" data-v="${v}" aria-pressed="${String(CFG[k])===String(v)}">${r}</button>`).join("")}</div></div>`;
  const grupo=(t,h)=>`<div class="bloco"><h4>${t}</h4>${h}</div>`;
- return grupo("Som e vibração",liga("Efeitos sonoros","som")+linha("Volume","volume",["Baixo","Médio","Alto"][CFG.volume-1])+liga("Vibração","vibrar"))
- +grupo("Tela",linha("Tamanho do texto","texto",CFG.texto?"Grande":"Normal")+liga("Animações","anim")+liga("Avisos na tela","avisos"))
- +grupo("Jogo",liga("Confirmar compras","confirmar")+linha("Abrir o jogo em","inicio",{home:"Resumo",jobs:"Cargas",map:"Mapa"}[CFG.inicio])+linha("Ordem das cargas","ordem",ORDENS[CFG.ordem][0]))
- +grupo("Empresa",`<label for="novonome" class="mut">Nome</label><input id="novonome" maxlength="24" value="${esc(S.empresa)}"><button class="wide" data-a="renomear">Salvar nome</button><div class="mut" style="margin-top:10px">Cor da empresa</div><div class="cores">${CORES.map((c,i)=>`<button data-a="corS" data-i="${i}" style="background:${c[0]}" aria-label="Cor ${i+1}" aria-pressed="${S.cor===i}"></button>`).join("")}</div>`)
- +grupo("Seus dados",`<div class="mut">O progresso fica só neste aparelho. Guarde uma cópia para não perder.</div><textarea id="backup" placeholder="Para restaurar, cole aqui o código salvo" aria-label="Código de backup">${codigo}</textarea><button class="wide" data-a="copiar">Copiar backup</button><button class="sec wide" data-a="restaurar">Restaurar backup</button><button class="sec wide" data-a="reset">${confirmar?"Toque de novo para apagar tudo":"Encerrar empresa e recomeçar"}</button>`)
+ const quando=ultimoBackup();
+ return grupo("Som e vibração",chave("Efeitos sonoros","som")+seg("Volume","volume",[[1,"Baixo"],[2,"Médio"],[3,"Alto"]])+chave("Vibração","vibrar"))
+ +grupo("Tela",seg("Tamanho do texto","texto",[[0,"Normal"],[1,"Grande"]])+chave("Animações","anim")+chave("Avisos na tela","avisos"))
+ +grupo("Jogo",chave("Confirmar compras","confirmar")+seg("Abrir o jogo em","inicio",[["home","Resumo"],["jobs","Cargas"],["map","Mapa"]])+seg("Ordem das cargas","ordem",[[0,"Maior lucro"],[1,"Por minuto"],[2,"Mais rápida"],[3,"Mais perto"]],2))
+ +grupo("Empresa",`<label for="novonome" class="mut">Nome</label><input id="novonome" maxlength="24" value="${esc(S.empresa)}"><button id="salvanome" class="wide sec" data-a="renomear" disabled>Salvar nome</button>
+  <div class="campo"><span>Cor da empresa</span><div class="cores">${CORES.map((c,i)=>`<button data-a="corS" data-i="${i}" style="--c:${c[0]}" aria-label="Cor ${["amarela","azul","verde","laranja"][i]}" aria-pressed="${S.cor===i}">${S.cor===i?"✓":""}</button>`).join("")}</div>
+  <div class="previa" aria-hidden="true"><span class="anel">${level()}</span><span class="faixav"><b>${esc(S.empresa)}</b><small>Sua frota e sede</small></span><span class="pino"></span></div></div>`)
+ +grupo("Seus dados",`<div class="mut">Save local neste dispositivo. Guarde um código antes de trocar de aparelho.</div><div class="mut">Último backup: <b>${quando||"nenhum ainda"}</b></div><textarea id="backup" placeholder="Para restaurar, cole aqui o código salvo" aria-label="Código de backup">${codigo}</textarea><button class="wide" data-a="copiar">Copiar backup</button><button class="sec wide" data-a="restaurar">Restaurar backup</button>`)
+ +grupo("Zona de perigo",confirmar?`<div class="perigo"><b>Apagar a empresa ${esc(S.empresa)}?</b><p>Frota, dinheiro e progresso serão perdidos.${quando?"":" Você ainda não fez nenhum backup."}</p><button class="wide sec" data-a="cancelareset">Cancelar</button><button class="wide risco cheio" data-a="reset">Sim, apagar tudo</button></div>`:`<button class="wide risco" data-a="reset">Encerrar empresa e recomeçar</button>`)
  +grupo("Sobre",`<div class="opc"><span>Versão</span><span class="mut">${VERSAO==="web"?"Web":VERSAO}</span></div><button class="sec wide" data-a="folha" data-t="ajuda">Como jogar</button><button class="sec wide" data-a="padrao">Restaurar ajustes padrão</button>`);
 }
+// o botão de salvar só acende quando o nome mudou
+function nomeMudou(){const c=$("novonome"),bt=$("salvanome");if(!c||!bt)return;const mudou=!!c.value.trim()&&c.value.trim()!==S.empresa;bt.disabled=!mudou;bt.classList.toggle("sec",!mudou)}
+document.addEventListener("input",e=>{if(e.target.id==="novonome")nomeMudou()});
 function restaura(txt){
  let d;try{d=JSON.parse(txt)}catch(e){}
  if(!d||!d.empresa||!Array.isArray(d.fleet)||!d.fleet.length||!d.fleet.every(f=>V[f.t])||!d.mes||!Array.isArray(d.log))return toast("Código inválido. Cole o backup completo.",true);
  if(!confirm("Trocar o progresso atual pelo backup de "+d.empresa+"?"))return;
- S=d;save();location.reload();
+ S=d;save();try{sessionStorage.setItem("rc_restaurado","1")}catch(e){}location.reload();
 }
 function aplicaCfg(){document.body.classList.toggle("grande",!!CFG.texto);document.body.classList.toggle("semanim",!CFG.anim)}
 function folha(){
  const el=$("folha");el.hidden=!painel;
+ document.body.classList.toggle("travado",!!painel);
  if(!painel){el.innerHTML="";codigo="";return}
  // o jogo redesenha sozinho: mantém a rolagem e o que foi digitado
  const antes=el.dataset.p===painel&&el.firstElementChild,rolagem=antes?antes.scrollTop:0,campos=antes?[...el.querySelectorAll("input,textarea")].map(c=>[c.id,c.value]):[];
+ // não redesenha enquanto se digita, para o teclado não fechar
+ if(antes&&el.contains(document.activeElement)&&document.activeElement.matches("input,textarea"))return;
  el.dataset.p=painel;
- queueMicrotask(()=>{if(!el.firstElementChild)return;for(const [id,v] of campos)if($(id))$(id).value=v;el.firstElementChild.scrollTop=rolagem});
+ queueMicrotask(()=>{if(!el.firstElementChild)return;for(const [id,v] of campos)if($(id))$(id).value=v;el.firstElementChild.scrollTop=rolagem;nomeMudou()});
  const topo=t=>`<div class="titulo"><b class="t">${t}</b><button class="sec" data-a="folha" data-t="">Fechar</button></div>`;
  const escolha=(a,k,n,sel)=>`<button class="${sel?"":"sec"}" data-a="${a}" data-t="${k}">${n}</button>`;
  if(painel==="filtro"||painel==="ordem"){
@@ -1025,16 +1067,13 @@ document.addEventListener("click",e=>{
  const a=b.dataset.a,i=+b.dataset.i;
  if(a!=="reset")confirmar=false;
  if(CFG.confirmar&&["buy","infra","porto","montar","peca","contratar"].includes(a)&&!confirm("Confirmar: "+(a==="buy"?"comprar "+V[i].n+" por "+brl(V[i].price):a==="porto"?(i?"comprar":"alugar")+" o "+PORTOS[b.dataset.t].n+" por "+brl(i?PORTOS[b.dataset.t].compra:PORTOS[b.dataset.t].aluguel)+(i?"":" por dia"):a==="contratar"?"contratar "+EQUIPE[b.dataset.t].n.toLowerCase()+" por "+brl(EQUIPE[b.dataset.t].adm):a==="montar"?"montar a oficina por "+brl(OFI):a==="peca"?"comprar peças por "+brl(precoPeca(b.dataset.t)*i):(i?"comprar":"alugar")+" o "+INFRA[b.dataset.t].n.toLowerCase())+"?"))return;
- if(a==="cfg"){const k=b.dataset.t;
-  if(k==="volume")CFG.volume=CFG.volume%3+1;
-  else if(k==="texto")CFG.texto=1-CFG.texto;
-  else if(k==="inicio")CFG.inicio={home:"jobs",jobs:"map",map:"home"}[CFG.inicio];
-  else if(k==="ordem")ordem=CFG.ordem=(CFG.ordem+1)%ORDENS.length;
-  else CFG[k]=!CFG[k];
+ if(a==="cfg"){const k=b.dataset.t,v=b.dataset.v;
+  if(v===undefined)CFG[k]=!CFG[k];
+  else{CFG[k]=k==="inicio"?v:+v;if(k==="ordem")ordem=CFG.ordem}
   salvaCfg();aplicaCfg();if(k==="som"||k==="volume")som([660,880]);if(k==="vibrar")vibra(60)}
  if(a==="padrao"){CFG={...CFG_PADRAO};ordem=0;salvaCfg();aplicaCfg();toast("Ajustes restaurados",true)}
  if(a==="copiar"){codigo=$("backup").value=JSON.stringify(S);const falhou=()=>{$("backup").select();toast("Selecione o código e copie",true)};
-  setTimeout(()=>{if(navigator.clipboard)navigator.clipboard.writeText(codigo).then(()=>toast("Backup copiado. Cole num lugar seguro.",true),falhou);else falhou()},0)}
+  setTimeout(()=>{if(navigator.clipboard)navigator.clipboard.writeText(codigo).then(()=>{try{localStorage.setItem("rc_backup",Date.now())}catch(e){}toast("Backup copiado. Cole num lugar seguro.",true);folha()},falhou);else falhou()},0)}
  if(a==="restaurar"){restaura($("backup").value.trim());return}
  if(a==="cor"){cor=i;render();return}
  if(a==="abrir"){const n=$("empresa").value.trim();if(!n){$("empresa").focus();return}S.empresa=n;S.sede=$("cidade").value+"/"+$("uf").value;setSede(S.sede);S.jobs=[];fill();S.cor=cor;tab="home"}
@@ -1044,11 +1083,12 @@ document.addEventListener("click",e=>{
  if(a==="tudo")tudo=!tudo;
  if(a==="folha")painel=b.dataset.t;
  if(a==="corS")S.cor=i;
- if(a==="renomear"){const n=$("novonome").value.trim();if(n){S.empresa=n;painel="";toast("Nome atualizado")}}
+ if(a==="renomear"){const n=$("novonome").value.trim();if(n){S.empresa=n;$("novonome").value=n;$("novonome").blur();toast("Nome salvo",true)}}
  if(a==="sub")sub=b.dataset.t;
  if(a==="modo"){modo=b.dataset.t;aberta=0}
  if(a==="filtro"){filtro=b.dataset.t;painel=""}
  if(a==="grupo"){grupoFrota=b.dataset.t;render();return}
+ if(a==="cancelareset"){render();return}
  if(a==="valor"){toast(b.dataset.t);return}
  if(a==="detalhes")aberta=aberta===+b.dataset.j?0:+b.dataset.j;
  if(a==="ordem"){ordem=+b.dataset.t;painel=""}
@@ -1083,6 +1123,7 @@ function opcoes(uf){$("cidade").innerHTML=cidadesDe(uf).map(n=>`<option>${n}</op
 document.addEventListener("change",e=>{if(e.target.id==="uf")opcoes(e.target.value)});
 load();gestos();
 ordem=CFG.ordem;tab=CFG.inicio;aplicaCfg();
+try{if(sessionStorage.getItem("rc_restaurado")){sessionStorage.removeItem("rc_restaurado");setTimeout(()=>toast("Backup restaurado",true),300)}}catch(e){}
 // jogos salvos antes da escolha de sede: nomes antigos viram "Cidade/UF"
 const ANTIGOS={"Cachoeiro":"Cachoeiro de Itapemirim","Campos (RJ)":"Campos dos Goytacazes","Gov. Valadares":"Governador Valadares"};
 for(const f of S.fleet)if(f.trip&&!CIDADES[f.trip.city]){const n=ANTIGOS[f.trip.city]||f.trip.city;f.trip.city=Object.keys(CIDADES).find(k=>k.split("/")[0]===n)||"Vitória/ES"}
