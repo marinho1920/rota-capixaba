@@ -284,6 +284,26 @@ table.ext td{padding:8px;font-size:12px;line-height:1.35}
 .card.imp small{font-size:11px;color:var(--mut)}.metricas small,.req small,.inv small{display:block}.metricas b,.inv b{font-size:15px}
 .req{display:flex;justify-content:space-between;align-items:center;margin-top:10px;border-style:dashed}.req b{font-size:13px}.req.ok b{color:var(--ok)}
 .inv{display:flex;justify-content:space-between;gap:8px;margin-top:6px}.inv div+div{text-align:right}.card.imp button.wide{width:100%;margin:8px 0 0}
+#auth{position:fixed;left:0;right:0;top:0;height:100dvh;z-index:35;background:#040814d9;display:flex;align-items:flex-end;justify-content:center}
+#auth[hidden]{display:none}
+.folhaa{width:100%;max-width:520px;max-height:calc(100% - env(safe-area-inset-top,0px) - 8px);overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid #ffc62e55;border-bottom:0;border-radius:20px 20px 0 0;padding:0 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.folhaa .cab{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--card);z-index:2;padding:10px 0}
+.folhaa h3{margin:0;color:#ffc62e}.folhaa .cab button{margin:0;padding:8px 12px}
+.folhaa label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}.folhaa input{margin:0;scroll-margin:70px 0 90px}
+.folhaa input[aria-invalid=true]{border-color:var(--bad)}
+.campoa{position:relative;display:flex}.campoa input[type=password],.campoa input[data-senha]{padding-right:52px}
+.campoa .olho{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;margin:0;padding:0;background:none;box-shadow:none;border:0;color:var(--mut);display:grid;place-items:center}
+.campoa input:has(+.olho){padding-right:52px}.olho[aria-pressed=true]{color:#ffc62e!important}
+.erro{color:var(--bad);font-size:12.5px;min-height:10px;margin:3px 0 8px}.erro.bom{color:var(--ok)}
+.abas{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}.abas button{margin:0}
+.rodape{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom,0px));background:var(--card);padding:6px 0 calc(8px + env(safe-area-inset-bottom,0px))}.rodape button{margin:0;width:100%}
+.folhaa .link{display:block;margin:4px auto 0;background:none;box-shadow:none;border:0;color:#ffc62e;text-decoration:underline}
+.forca{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:4px;align-items:center;margin-bottom:6px}.forca i{height:6px;border-radius:9px;background:var(--line)}.forca b{font-size:12px;min-width:44px;text-align:right}
+.forca[data-n="1"] i:nth-child(1){background:var(--bad)}.forca[data-n="2"] i:nth-child(-n+2){background:#ffc62e}.forca[data-n="3"] i{background:var(--ok)}
+.reqs{list-style:none;padding:0;margin:0 0 12px;font-size:12.5px;color:var(--mut)}.reqs li::before{content:"○ "}.reqs li.ok{color:var(--ok)}.reqs li.ok::before{content:"✓ "}
+.ficha{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}.ficha small,.ficha span{display:block;color:var(--mut);font-size:12.5px}
+.aviso{border:1px solid #ffc62e66;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px;color:#ffd873}.aviso .dupla{display:flex;gap:6px;margin-top:6px}.aviso .dupla button{flex:1;margin:0;padding:7px}
+.quebra{overflow-wrap:anywhere;min-width:0}.estado{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 10px;white-space:nowrap}.estado.ok{color:var(--ok);border-color:var(--ok)}
 </style>
 </head>
 <body>
@@ -291,7 +311,7 @@ table.ext td{padding:8px;font-size:12px;line-height:1.35}
 <p class="mut">Você começa como autônomo, com um Mercedes-Benz L 1113 usado e R$ 3.000. Escolha onde fica a sua sede.</p>
 <label for="empresa">Nome da empresa</label><input id="empresa" maxlength="24" placeholder="Ex.: Marinho Transportes" autocomplete="off">
 <label for="uf">Estado da sede</label><select id="uf"></select><label for="cidade">Cidade da sede</label><select id="cidade"></select><div class="mut">Cor da empresa</div><div class="cores"><button data-a="cor" data-i="0" style="--c:#ffc62e" aria-label="Cor amarela"></button><button data-a="cor" data-i="1" style="--c:#4aa8ff" aria-label="Cor azul"></button><button data-a="cor" data-i="2" style="--c:#3ee89a" aria-label="Cor verde"></button><button data-a="cor" data-i="3" style="--c:#ff7a59" aria-label="Cor laranja"></button></div>
-<button class="wide" data-a="abrir">Abrir empresa</button></div>
+<button class="wide" data-a="abrir">Abrir empresa</button><button type="button" class="wide sec" data-au="abrir">Já tenho conta · Entrar</button></div>
 <main>
 <div class="hud"><div class="topo"><div class="badge num" id="anel"><span id="level"></span></div><div class="g"><h1 id="nome">Rota<br><span>Capixaba</span></h1><div class="sub" id="done"></div><div class="sub" id="sedetxt"></div></div><button class="icone" data-a="folha" data-t="ajuda" aria-label="Ajuda e regras"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 113.5 2.3c-.7.3-1 .8-1 1.6M12 17h.01"/></svg></button><button class="icone" data-a="folha" data-t="config" aria-label="Configurações"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div><div class="coin"><small>Seu caixa</small>R$&nbsp;<span class="num" id="money"></span></div></div>
 <div id="msg" role="status"></div>
@@ -1005,8 +1025,8 @@ function ajustes(){
  +grupo("Empresa",`<label for="novonome" class="mut">Nome</label><input id="novonome" maxlength="24" value="${esc(S.empresa)}"><button id="salvanome" class="wide sec" data-a="renomear" disabled>Salvar nome</button>
   <div class="campo"><span>Cor da empresa</span><div class="cores">${CORES.map((c,i)=>`<button data-a="corS" data-i="${i}" style="--c:${c[0]}" aria-label="Cor ${["amarela","azul","verde","laranja"][i]}" aria-pressed="${S.cor===i}">${S.cor===i?"✓":""}</button>`).join("")}</div>
   <div class="previa" aria-hidden="true"><span class="anel">${level()}</span><span class="faixav"><b>${esc(S.empresa)}</b><small>Sua frota e sede</small></span><span class="pino"></span></div></div>`)
- +grupo("Seus dados",`<div class="mut">Save local neste dispositivo. Guarde um código antes de trocar de aparelho.</div><div class="mut">Último backup: <b>${quando||"nenhum ainda"}</b></div><textarea id="backup" placeholder="Para restaurar, cole aqui o código salvo" aria-label="Código de backup">${codigo}</textarea><button class="wide" data-a="copiar">Copiar backup</button><button class="sec wide" data-a="restaurar">Restaurar backup</button>`)
- +grupo("Zona de perigo",confirmar?`<div class="perigo"><b>Apagar a empresa ${esc(S.empresa)}?</b><p>Frota, dinheiro e progresso serão perdidos. A Sede (nível ${M.hq}) é mantida.${quando?"":" Você ainda não fez nenhum backup."}</p><button class="wide sec" data-a="cancelareset">Cancelar</button><button class="wide risco cheio" data-a="reset">Sim, apagar tudo</button></div>`:`<button class="wide risco" data-a="reset">Encerrar empresa e recomeçar</button>`)
+ +grupo("Seus dados",`${contaBloco()}<div class="mut">Você também pode guardar um código de backup, sem conta.</div><div class="mut">Último backup: <b>${quando||"nenhum ainda"}</b></div><textarea id="backup" placeholder="Para restaurar, cole aqui o código salvo" aria-label="Código de backup">${codigo}</textarea><button class="wide" data-a="copiar">Copiar backup</button><button class="sec wide" data-a="restaurar">Restaurar backup</button>`)
+ +grupo("Zona de perigo",confirmar?`<div class="perigo"><b>Apagar a empresa ${esc(S.empresa)}?</b><p>Frota, dinheiro e progresso serão perdidos. A Sede (nível ${M.hq}) é mantida.${AuthService.getCurrentUser()?" Com a conta aberta, o save da nuvem também será substituído pela empresa nova.":""}${quando?"":" Você ainda não fez nenhum backup."}</p><button class="wide sec" data-a="cancelareset">Cancelar</button><button class="wide risco cheio" data-a="reset">Sim, apagar tudo</button></div>`:`<button class="wide risco" data-a="reset">Encerrar empresa e recomeçar</button>`)
  +grupo("Sobre",`<div class="opc"><span>Versão</span><span class="mut">${VERSAO==="web"?"Web":VERSAO}</span></div><button class="sec wide" data-a="folha" data-t="ajuda">Como jogar</button><button class="sec wide" data-a="padrao">Restaurar ajustes padrão</button>`);
 }
 // o botão de salvar só acende quando o nome mudou
@@ -1392,6 +1412,256 @@ setSede(S.sede||"Cariacica/ES");fill();
 $("uf").innerHTML=UFS.map(u=>`<option>${u}</option>`).join("");$("uf").value="ES";opcoes("ES");
 if(S.empresa&&!S.sede)$("empresa").value=S.empresa;
 render();setInterval(tick,250);
+</script>
+<div id="auth" hidden role="dialog" aria-modal="true" aria-label="Conta"></div>
+<script>
+// ===== Conta (e-mail e senha) e save na nuvem. O jogo funciona igual sem conta e sem internet. =====
+// Preencha com os dados do projeto no Firebase (ver NUVEM.md). A chave web é pública; quem protege o save são as regras.
+const NUVEM={apiKey:"",projectId:""};
+const nuvemLigada=()=>!!(NUVEM.apiKey&&NUVEM.projectId);
+const ler=k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}};
+const grava=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+
+const ERROS={
+ EMAIL_EXISTS:"Este e-mail já tem conta. Toque em Entrar.",
+ INVALID_LOGIN_CREDENTIALS:"E-mail ou senha incorretos.",
+ INVALID_PASSWORD:"Senha incorreta.",
+ EMAIL_NOT_FOUND:"Não há conta com este e-mail.",
+ INVALID_EMAIL:"Digite um e-mail válido.",
+ USER_DISABLED:"Esta conta foi desativada.",
+ TOO_MANY_ATTEMPTS_TRY_LATER:"Muitas tentativas. Aguarde alguns minutos.",
+ WEAK_PASSWORD:"Senha fraca. Siga os requisitos abaixo.",
+ PASSWORD_DOES_NOT_MEET_REQUIREMENTS:"A senha não atende aos requisitos.",
+ OPERATION_NOT_ALLOWED:"O login por e-mail não está ativado no servidor.",
+ TOKEN_EXPIRED:"Sua sessão expirou. Entre de novo.",
+ REDE:"Sem internet. O jogo continua salvo neste aparelho.",
+ SEM_CONFIG:"A nuvem ainda não foi ativada nesta versão do jogo."};
+const erro=c=>Object.assign(new Error(ERROS[c]||"Não foi possível concluir. Tente de novo."),{code:c});
+async function pede(url,op){
+ if(!nuvemLigada())throw erro("SEM_CONFIG");
+ const corta=new AbortController(),t=setTimeout(()=>corta.abort(),15000);
+ let r,d;
+ try{r=await fetch(url,{...op,signal:corta.signal});d=await r.json().catch(()=>({}))}catch(e){throw erro("REDE")}finally{clearTimeout(t)}
+ if(!r.ok){const e=d.error||{};throw Object.assign(erro(String(e.message||"").split(/[ :]/)[0]),{status:r.status,estado:e.status})}
+ return d;
+}
+
+// Única parte que conhece o provedor: para trocar (ex.: Supabase), reescreva AuthService e NuvemSave.
+const AuthService=(()=>{
+ const chamar=(acao,corpo)=>pede("https://identitytoolkit.googleapis.com/v1/accounts:"+acao+"?key="+NUVEM.apiKey,{method:"POST",headers:{"Content-Type":"application/json","X-Firebase-Locale":"pt-BR"},body:JSON.stringify(corpo)});
+ // guarda só os tokens da sessão; a senha nunca é armazenada
+ let u=ler("rc_auth");
+ const guarda=x=>{u=x;grava("rc_auth",x)};
+ const abre=d=>guarda({uid:d.localId,email:d.email,idToken:d.idToken,refreshToken:d.refreshToken,expira:Date.now()+(d.expiresIn-60)*1000,verificado:false});
+ async function token(){
+  if(!u)throw erro("TOKEN_EXPIRED");
+  if(Date.now()<u.expira)return u.idToken;
+  try{
+   const d=await pede("https://securetoken.googleapis.com/v1/token?key="+NUVEM.apiKey,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=refresh_token&refresh_token="+encodeURIComponent(u.refreshToken)});
+   guarda({...u,idToken:d.id_token,refreshToken:d.refresh_token,expira:Date.now()+(d.expires_in-60)*1000});return u.idToken;
+  }catch(e){
+   if(["TOKEN_EXPIRED","USER_DISABLED","USER_NOT_FOUND","INVALID_REFRESH_TOKEN"].includes(e.code)){guarda(null);throw erro("TOKEN_EXPIRED")}
+   throw e;
+  }
+ }
+ async function reload(){const d=await chamar("lookup",{idToken:await token()});if(u&&d.users)guarda({...u,verificado:!!d.users[0].emailVerified});return u}
+ const resendVerificationEmail=async()=>{await chamar("sendOobCode",{requestType:"VERIFY_EMAIL",idToken:await token()})};
+ return {token,reload,resendVerificationEmail,
+  getCurrentUser:()=>u,
+  async signIn(email,senha){abre(await chamar("signInWithPassword",{email,password:senha,returnSecureToken:true}));await reload().catch(()=>{});return u},
+  async signUp(email,senha){abre(await chamar("signUp",{email,password:senha,returnSecureToken:true}));await resendVerificationEmail().catch(()=>{});return u},
+  async sendPasswordReset(email){try{await chamar("sendOobCode",{requestType:"PASSWORD_RESET",email})}catch(e){if(e.code!=="EMAIL_NOT_FOUND")throw e}},
+  signOut(){guarda(null)}};
+})();
+const NuvemSave={
+ url:q=>"https://firestore.googleapis.com/v1/projects/"+NUVEM.projectId+"/databases/(default)/documents/saves/"+AuthService.getCurrentUser().uid+(q||""),
+ async ler(){
+  const h={Authorization:"Bearer "+await AuthService.token()};
+  try{const d=await pede(this.url(),{headers:h});return {dados:d.fields.dados.stringValue,versao:d.updateTime}}catch(e){if(e.status===404)return null;throw e}
+ },
+ async gravar(dados,versao){
+  const h={Authorization:"Bearer "+await AuthService.token(),"Content-Type":"application/json"};
+  // só grava por cima da versão que foi lida
+  const q=versao?"?currentDocument.updateTime="+encodeURIComponent(versao):"?currentDocument.exists=false";
+  const d=await pede(this.url(q),{method:"PATCH",headers:h,body:JSON.stringify({fields:{dados:{stringValue:dados}}})});
+  return d.updateTime;
+ }};
+
+// ----- sincronização -----
+const dadosLocais=()=>JSON.stringify({...S,visto:0,meta:M});
+const resumoTxt=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))|0;return h};
+const saveValido=d=>!!(d&&d.empresa&&Array.isArray(d.fleet)&&d.fleet.length&&d.fleet.every(f=>V[f.t])&&d.mes&&Array.isArray(d.log));
+let sincronizando=false,conflito=null,estadoNuvem="";
+const marca=(versao,dados)=>grava("rc_sync",{uid:AuthService.getCurrentUser().uid,versao,resumo:resumoTxt(dados),quando:Date.now()});
+function copiaSeguranca(origem,dados){grava("rc_copia",{origem,quando:Date.now(),dados})}
+function aplicaNuvem(doc){
+ let d;try{d=JSON.parse(doc.dados)}catch(e){}
+ if(!saveValido(d)){estadoNuvem="O save da nuvem não abre nesta versão. Atualize o jogo.";toast(estadoNuvem,true);return false}
+ if(S.empresa)copiaSeguranca("aparelho",JSON.stringify({...S,meta:M}));
+ marca(doc.versao,doc.dados);
+ if(d.meta){M={hq:Math.max(1,Math.min(7,+d.meta.hq||1)),obra:+d.meta.obra||0};salvaMeta()}delete d.meta;
+ S=d;S.visto=Date.now();save();
+ try{sessionStorage.setItem("rc_restaurado","1")}catch(e){}
+ location.reload();return true;
+}
+async function sincronizar(manual){
+ const u=AuthService.getCurrentUser();
+ if(!u||!nuvemLigada()||sincronizando)return;
+ if(conflito){if(manual)telaConta("conflito");return}
+ if(navigator.onLine===false){if(manual)toast(ERROS.REDE,true);return}
+ sincronizando=true;atualizaConta();
+ try{
+  if(!u.verificado&&manual)await AuthService.reload();
+  const doc=await NuvemSave.ler(),local=S.empresa?dadosLocais():null,s=ler("rc_sync"),meu=s&&s.uid===u.uid?s:null;
+  if(!doc){if(local)marca(await NuvemSave.gravar(local,null),local)}
+  else if(!local){if(!meu)aplicaNuvem(doc)}
+  else if(resumoTxt(doc.dados)===resumoTxt(local))marca(doc.versao,local);
+  // ninguém mais mexeu na nuvem desde a última vez deste aparelho: pode enviar
+  else if(meu&&meu.versao===doc.versao){if(meu.resumo!==resumoTxt(local))marca(await NuvemSave.gravar(local,doc.versao),local);else marca(doc.versao,local)}
+  else{conflito=doc;telaConta("conflito")}
+  estadoNuvem="";if(manual&&!conflito)toast("Sincronizado",true);
+ }catch(e){
+  estadoNuvem=e.code==="REDE"?"":e.message;
+  if(manual||e.code==="TOKEN_EXPIRED")toast(e.message,true);
+ }finally{sincronizando=false;atualizaConta()}
+}
+async function resolveConflito(usarNuvem){
+ const doc=conflito;if(!doc)return;
+ if(usarNuvem){if(aplicaNuvem(doc))conflito=null;else fechaConta();return}
+ const local=dadosLocais();
+ try{
+  copiaSeguranca("nuvem",doc.dados);
+  marca(await NuvemSave.gravar(local,doc.versao),local);
+  conflito=null;fechaConta();toast("Save deste aparelho mantido e enviado",true);
+ }catch(e){if(e.estado==="FAILED_PRECONDITION"){conflito=null;fechaConta();sincronizar(true)}else mensagem(e.message)}
+ atualizaConta();
+}
+
+// ----- política de senha -----
+const SEQUENCIAS=["01234567890","abcdefghijklmnopqrstuvwxyz","qwertyuiop","asdfghjkl","zxcvbnm"].flatMap(s=>[s,[...s].reverse().join("")]);
+function senhaObvia(s){
+ const t=s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+ if(["123456","senha","qwerty","password","abc123","admin","iloveyou","mudar123"].some(x=>t.includes(x))||/(.)\1{3}/.test(t))return true;
+ for(let i=0;i+4<=t.length;i++)if(SEQUENCIAS.some(q=>q.includes(t.slice(i,i+4))))return true;
+ return false;
+}
+const REQUISITOS=[
+ ["10 caracteres ou mais",s=>s.length>=10],
+ ["Uma letra maiúscula",s=>/\p{Lu}/u.test(s)],
+ ["Uma letra minúscula",s=>/\p{Ll}/u.test(s)],
+ ["Um número",s=>/\d/.test(s)],
+ ["Um caractere especial (!@#$%…)",s=>/[^\p{L}\p{N}\s]/u.test(s)],
+ ["Sem sequências óbvias (1234, senha, qwerty)",s=>s.length>0&&!senhaObvia(s)]];
+const senhaOk=s=>REQUISITOS.every(r=>r[1](s));
+const forca=s=>!s?0:!senhaOk(s)?1:s.length<14?2:3;
+const emailOk=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+
+// ----- telas -----
+let vista="",emailDigitado="",empresaDigitada="",ocupadoAuth=false,espera=0;
+const OLHO='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const campo=(id,rotulo,tipo,extra="")=>`<label for="${id}">${rotulo}</label><div class="campoa"><input id="${id}" type="${tipo}" ${extra}>${tipo==="password"?`<button type="button" class="olho" data-au="olho" data-de="${id}" aria-label="Mostrar senha" aria-pressed="false">${OLHO}</button>`:""}</div><div class="erro" id="e-${id}" role="alert"></div>`;
+const email=()=>campo("au-email","E-mail","email",`autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="120" value="${esc(emailDigitado)}"`);
+const fichaSave=(titulo,d)=>`<div class="ficha"><small>${titulo}</small><b>${esc(d.empresa||"?")}</b><span>${d.fleet?d.fleet.length:0} veículos · ${brl(d.money||0)}</span><span>${d.done||0} entregas · Sede nível ${d.meta?d.meta.hq:1}</span></div>`;
+function telaConta(v){
+ vista=v;const el=$("auth");el.hidden=false;document.body.classList.add("travado");
+ const abas=`<div class="abas" role="tablist">${[["entrar","Entrar"],["criar","Criar conta"]].map(([k,n])=>`<button type="button" role="tab" aria-selected="${v===k}" class="${v===k?"":"sec"}" data-au="vista" data-v="${k}">${n}</button>`).join("")}</div>`;
+ let corpo;
+ if(v==="conflito"){
+  let n={};try{n=JSON.parse(conflito.dados)}catch(e){}
+  corpo=`<p class="mut">O save deste aparelho é diferente do save da nuvem. Escolha qual vale. Antes, o outro é guardado como cópia de segurança.</p>${fichaSave("Na nuvem",n)}${fichaSave("Neste aparelho",{...S,meta:M})}<div class="erro" id="e-geral" role="alert"></div><button type="button" class="wide" data-au="nuvem">Usar save da nuvem</button><button type="button" class="wide sec" data-au="local">Manter save deste aparelho</button>`;
+ }else{
+  corpo=(v==="esqueci"?`<p class="mut">Enviamos um link para você criar uma nova senha.</p>`:abas)
+  +(nuvemLigada()?"":`<p class="aviso">${ERROS.SEM_CONFIG}</p>`)
+  +`<form id="au-form" novalidate>${email()}`
+  +(v==="entrar"?campo("au-senha","Senha","password",'autocomplete="current-password" maxlength="128"'):"")
+  +(v==="criar"?campo("au-senha","Senha","password",'autocomplete="new-password" maxlength="128"')
+    +`<div class="forca" id="au-forca" data-n="0"><i></i><i></i><i></i><b></b></div><ul class="reqs" id="au-reqs">${REQUISITOS.map(r=>`<li>${r[0]}</li>`).join("")}</ul>`
+    +campo("au-conf","Confirmar senha","password",'autocomplete="new-password" maxlength="128"')
+    +campo("au-empresa","Nome da empresa (opcional)","text",`maxlength="24" autocomplete="off" placeholder="Ex.: Marinho Transportes" value="${esc(S.empresa||empresaDigitada)}" ${S.empresa?"disabled":""}`):"")
+  +`<div class="erro" id="e-geral" role="alert"></div><div class="rodape"><button class="wide" id="au-ok">${{entrar:"Entrar",criar:"Criar conta",esqueci:"Enviar link"}[v]}</button></div></form>`
+  +(v==="entrar"?`<button type="button" class="link" data-au="vista" data-v="esqueci">Esqueci minha senha</button>`:v==="esqueci"?`<button type="button" class="link" data-au="vista" data-v="entrar">Voltar para Entrar</button>`:"");
+ }
+ el.innerHTML=`<div class="folhaa"><div class="cab"><h3>${v==="conflito"?"Qual save usar?":v==="esqueci"?"Recuperar senha":"Sua conta"}</h3><button type="button" class="sec" data-au="fechar">${v==="conflito"?"Decidir depois":"Fechar"}</button></div>${corpo}</div>`;
+ ajustaAltura();
+ const foco=$(v!=="conflito"&&emailDigitado&&v!=="esqueci"?"au-senha":"au-email");if(foco)foco.focus();
+}
+function fechaConta(){const el=$("auth");el.hidden=true;el.innerHTML="";vista="";document.body.classList.toggle("travado",!!painel);atualizaConta()}
+const erroEm=(id,t)=>{const e=$("e-"+id);if(e)e.textContent=t;const c=$(id);if(c)c.setAttribute("aria-invalid",!!t)};
+const mensagem=(t,bom)=>{const e=$("e-geral");if(e){e.textContent=t;e.classList.toggle("bom",!!bom)}};
+async function envia(){
+ if(ocupadoAuth)return;
+ const v=vista,em=$("au-email").value.trim(),senha=$("au-senha")?.value||"";
+ mensagem("");
+ const falhas=[];
+ const confere=(id,t)=>{erroEm(id,t);if(t)falhas.push(id)};
+ confere("au-email",emailOk(em)?"":"Digite um e-mail válido.");
+ if(v==="entrar")confere("au-senha",senha?"":"Digite sua senha.");
+ if(v==="criar"){confere("au-senha",senhaOk(senha)?"":"Complete os requisitos abaixo.");confere("au-conf",$("au-conf").value===senha&&senha?"":"As senhas não são iguais.")}
+ if(falhas.length){$(falhas[0]).focus();return}
+ const botao=$("au-ok"),rotulo=botao.textContent;ocupadoAuth=true;botao.disabled=true;botao.textContent="Aguarde…";
+ try{
+  if(v==="esqueci"){await AuthService.sendPasswordReset(em);mensagem("Se houver conta com este e-mail, o link chega em instantes. Olhe também o spam.",true)}
+  else{
+   const nome=v==="criar"?($("au-empresa").value.trim()):"";
+   await AuthService[v==="criar"?"signUp":"signIn"](em,senha);
+   fechaConta();
+   toast(v==="criar"?"Conta criada. Confirme o e-mail que enviamos.":"Você entrou na sua conta",true);
+   await sincronizar();
+   if(!S.empresa&&nome&&$("empresa"))$("empresa").value=nome;
+  }
+ }catch(e){mensagem(e.message)}
+ finally{ocupadoAuth=false;if($("au-ok")){botao.disabled=false;botao.textContent=rotulo}}
+}
+// bloco dentro de Configurações → Seus dados
+function contaBloco(){return `<div id="conta">${contaHtml()}</div>`}
+function contaHtml(){
+ const u=AuthService.getCurrentUser();
+ const copia=ler("rc_copia"),restaurar=copia?`<button class="sec wide" data-au="copia">Restaurar cópia de segurança (${copia.origem==="nuvem"?"da nuvem":"deste aparelho"}, ${new Date(copia.quando).toLocaleDateString("pt-BR")})</button>`:"";
+ if(!u)return `<div class="mut">${nuvemLigada()?"Entre para guardar o jogo na nuvem e continuar em outro aparelho.":ERROS.SEM_CONFIG}</div><button class="wide" data-au="abrir">Entrar ou criar conta</button>${restaurar}`;
+ const s=ler("rc_sync"),quando=s&&s.uid===u.uid?new Date(s.quando).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"ainda não";
+ const off=navigator.onLine===false,estado=off?"Offline":!u.verificado?"Não verificado":"Online";
+ return `<div class="opc"><span class="quebra">${esc(u.email)}</span><span class="estado ${estado==="Online"?"ok":""}">${estado}</span></div>
+ ${u.verificado?"":`<div class="aviso">Confirme seu e-mail pelo link que enviamos.<div class="dupla"><button class="sec" data-au="reenviar" ${Date.now()<espera?"disabled":""}>Reenviar</button><button class="sec" data-au="verificar">Já confirmei</button></div></div>`}
+ <div class="mut">Última sincronização: <b>${quando}</b></div>${conflito?'<div class="aviso">Há um save diferente na nuvem. Toque em Sincronizar para escolher.</div>':estadoNuvem?`<div class="aviso">${esc(estadoNuvem)}</div>`:""}
+ <button class="wide" data-au="sincronizar" ${sincronizando||off?"disabled":""}>${sincronizando?"Sincronizando…":"Sincronizar agora"}</button><button class="sec wide" data-au="sair">Sair da conta</button>${restaurar}`;
+}
+function atualizaConta(){const el=$("conta");if(el)el.innerHTML=contaHtml()}
+// o teclado encolhe a área visível: a folha acompanha e o botão principal fica preso no rodapé
+function ajustaAltura(){const el=$("auth"),vv=window.visualViewport;if(el.hidden||!vv)return;el.style.height=vv.height+"px";el.style.top=vv.offsetTop+"px";
+ const a=document.activeElement;if(a&&el.contains(a)&&a.tagName==="INPUT")a.scrollIntoView({block:"center"})}
+window.visualViewport?.addEventListener("resize",ajustaAltura);
+window.visualViewport?.addEventListener("scroll",ajustaAltura);
+document.addEventListener("submit",e=>{if(e.target.id==="au-form"){e.preventDefault();envia()}});
+document.addEventListener("input",e=>{
+ const id=e.target.id;if(!id||!id.startsWith("au-"))return;
+ erroEm(id,"");mensagem("");
+ if(id==="au-email")emailDigitado=e.target.value.trim();
+ if(id==="au-empresa")empresaDigitada=e.target.value;
+ if(vista==="criar"&&(id==="au-senha"||id==="au-conf")){
+  const s=$("au-senha").value,n=forca(s),f=$("au-forca");f.dataset.n=n;f.querySelector("b").textContent=["","Fraca","Média","Forte"][n];
+  [...$("au-reqs").children].forEach((li,i)=>li.classList.toggle("ok",REQUISITOS[i][1](s)));
+  const c=$("au-conf").value;erroEm("au-conf",c&&!s.startsWith(c)?"As senhas não são iguais.":"");
+ }
+});
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-au]");if(!b)return;
+ const a=b.dataset.au;
+ if(a==="abrir")telaConta("entrar");
+ if(a==="vista")telaConta(b.dataset.v);
+ if(a==="fechar")fechaConta();
+ if(a==="olho"){const c=$(b.dataset.de),ver=c.type==="password";c.type=ver?"text":"password";b.setAttribute("aria-pressed",ver);b.setAttribute("aria-label",ver?"Ocultar senha":"Mostrar senha");c.focus()}
+ if(a==="nuvem")resolveConflito(true);
+ if(a==="local")resolveConflito(false);
+ if(a==="sincronizar")sincronizar(true);
+ if(a==="sair"&&confirm("Sair da conta? O jogo continua salvo neste aparelho.")){await sincronizar();AuthService.signOut();grava("rc_sync",null);conflito=null;estadoNuvem="";atualizaConta();toast("Você saiu da conta",true)}
+ if(a==="reenviar"){try{await AuthService.resendVerificationEmail();espera=Date.now()+60000;toast("E-mail de confirmação enviado",true)}catch(x){toast(x.message,true)}atualizaConta()}
+ if(a==="verificar"){try{const u=await AuthService.reload();toast(u.verificado?"E-mail confirmado":"Ainda não confirmado. Abra o link do e-mail.",true)}catch(x){toast(x.message,true)}atualizaConta()}
+ if(a==="copia"){const c=ler("rc_copia");if(c)restaura(c.dados)}
+});
+window.addEventListener("online",()=>{atualizaConta();sincronizar()});
+window.addEventListener("offline",atualizaConta);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)sincronizar();else if(AuthService.getCurrentUser()?.verificado===false)AuthService.reload().then(atualizaConta,()=>{})});
+setInterval(sincronizar,60000);setTimeout(sincronizar,1500);
 </script>
 </body>
 </html>

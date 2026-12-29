@@ -1,0 +1,13 @@
+// Regras do Firestore do Rota Capixaba: cada pessoa só lê e grava o próprio save.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /saves/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['dados'])
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() < 900000;
+    }
+  }
+}
