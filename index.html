@@ -275,6 +275,8 @@ table.ext td{padding:8px;font-size:12px;line-height:1.35}
 .loja .tags{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.loja .tags .tag{margin:0;font-size:11.5px}.loja button{width:100%;margin:0}
 .viagem .selo{display:block;width:fit-content;margin-bottom:4px}
 #full{font-size:18px}
+.pedido{display:flex;gap:6px;margin-top:8px}.pedido input{width:96px;flex:none;margin:0;padding:9px 10px;font-size:16px;background:#0d1328}
+.pedido button{flex:1;margin:0;padding:8px}.pedido button small{display:block;font-weight:500;font-size:11px;opacity:.85}
 </style>
 </head>
 <body>
@@ -997,7 +999,10 @@ function ajustes(){
 }
 // o botão de salvar só acende quando o nome mudou
 function nomeMudou(){const c=$("novonome"),bt=$("salvanome");if(!c||!bt)return;const mudou=!!c.value.trim()&&c.value.trim()!==S.empresa;bt.disabled=!mudou;bt.classList.toggle("sec",!mudou)}
-document.addEventListener("input",e=>{if(e.target.id==="novonome")nomeMudou()});
+document.addEventListener("input",e=>{if(e.target.id==="novonome")nomeMudou();
+ const t=e.target.dataset.qp;if(!t)return;
+ qp[t]=Math.min(9999,Math.max(0,parseInt(e.target.value,10)||0));
+ const b=e.target.parentNode.querySelector("button"),{un,v}=loteDe(t);b.disabled=!un||S.money<v;b.innerHTML=rotuloLote(t,b.dataset.n)});
 function restaura(txt){
  let d;try{d=JSON.parse(txt)}catch(e){}
  if(!d||!d.empresa||!Array.isArray(d.fleet)||!d.fleet.length||!d.fleet.every(f=>V[f.t])||!d.mes||!Array.isArray(d.log))return toast("Código inválido. Cole o backup completo.",true);
@@ -1037,19 +1042,35 @@ function folha(){
  </ul>`
  :topo("Configurações")+ajustes())+"</div>";
 }
+// quantidades digitadas na oficina ("todas" vale para cada peça na compra de uma vez)
+const qp={};
+function faltaMin(k){
+ const t=S.fleet.filter(terra),urgente=t.filter(f=>saude(f,k)<40).reduce((n,f)=>n+qtd(f),0);
+ return Math.max(0,Math.max(urgente,...t.map(qtd),0)-S.estoque[k]);
+}
+function loteDe(t){
+ const n=k=>t==="min"?faltaMin(k):t==="todas"?qp.todas||0:k===t?qp[k]||0:0;
+ const itens=Object.keys(PECAS).map(k=>[k,n(k)]).filter(x=>x[1]>0);
+ return {itens,un:itens.reduce((a,x)=>a+x[1],0),v:itens.reduce((a,[k,q])=>a+precoPeca(k)*q,0)};
+}
+const rotuloLote=(t,nome)=>{const {un,v}=loteDe(t);return `${nome}<small>${!un?"Digite a quantidade":(S.money<v?"Sem saldo · ":"")+un+" un. · "+brl(v)}</small>`};
+function botaoLote(t,nome,c=""){const {un,v}=loteDe(t);return `<button class="${c}" data-a="pedido" data-t="${t}" data-n="${nome}" ${!un||S.money<v?"disabled":""}>${rotuloLote(t,nome)}</button>`}
+const campoQtd=(t,dica)=>`<input type="number" inputmode="numeric" min="1" max="9999" data-qp="${t}" value="${qp[t]||""}" placeholder="${dica}" aria-label="Quantidade">`;
 function oficina(){
+ // não redesenha enquanto se digita, senão o teclado fecha
+ if(document.activeElement&&document.activeElement.dataset.qp&&$("ofi").contains(document.activeElement))return;
  let h="";
  if(!S.oficina){
   const trava=level()<OFN;
   h+=`<div class="card"><div class="g"><b class="t">Oficina própria</b><div class="mut">Compre peças e faça o serviço mais barato. Mecânico: R$ 1.800 por mês.</div><b class="t">${brl(OFI)}</b></div><button data-a="montar" ${trava||S.money<OFI?"disabled":""}>${trava?"Nível "+OFN:S.money<OFI?"Sem saldo":"Montar"}</button></div><p class="mut">Sem oficina própria, os serviços são feitos em oficina terceirizada.</p>`;
  }else{
   const terrestres=S.fleet.filter(terra);
-  h+=`<h2>Estoque de peças</h2><p class="mut">Caixa: ${brl(S.money)}</p>`+Object.entries(PECAS).map(([k,p])=>{
+  h+=`<h2>Estoque de peças</h2><p class="mut">Caixa: ${brl(S.money)}</p><div class="card peca"><b class="t">Compra de uma vez</b><div class="mut">A quantidade digitada vale para cada um dos ${Object.keys(PECAS).length} tipos de peça.</div><div class="pedido">${campoQtd("todas","Qtd.")}${botaoLote("todas","Comprar todas")}</div>${loteDe("min").un?`<div class="pedido">${botaoLote("min","Completar o mínimo em todas","sec")}</div>`:""}</div>`+Object.entries(PECAS).map(([k,p])=>{
    const tem=S.estoque[k],un=precoPeca(k),revisao=terrestres.reduce((t,f)=>t+qtd(f),0);
    const urgente=terrestres.filter(f=>saude(f,k)<40).reduce((t,f)=>t+qtd(f),0),minimo=Math.max(urgente,...terrestres.map(qtd)),falta=Math.max(0,minimo-tem);
    const selo=!tem?'<span class="saude ruim">Esgotado</span>':falta?'<span class="saude media">Crítico</span>':"";
    const bt=(n,nome,c="sec")=>`<button class="${c}" data-a="peca" data-t="${k}" data-i="${n}" ${S.money<un*n?"disabled":""}>${nome}<small>${S.money<un*n?"Sem saldo · ":""}${brl(un*n)}</small></button>`;
-   return `<div class="card peca"><div class="topov"><div class="g"><b class="t">${p[1]}</b><div class="mut">${tem} em estoque · ${brl(un)} cada</div></div>${selo}</div><div class="mut">Mínimo recomendado: ${minimo} un. (${urgente>Math.max(...terrestres.map(qtd))?"veículos urgentes, abaixo de 40%":"basta para o veículo que mais gasta peça"}). Frota inteira: ${revisao} un.</div><div class="botoesv">${bt(1,"+1")}${bt(5,"+5")}${falta?bt(falta,"Até o mínimo +"+falta,""):""}</div></div>`;
+   return `<div class="card peca"><div class="topov"><div class="g"><b class="t">${p[1]}</b><div class="mut">${tem} em estoque · ${brl(un)} cada</div></div>${selo}</div><div class="mut">Mínimo recomendado: ${minimo} un. (${urgente>Math.max(...terrestres.map(qtd))?"veículos urgentes, abaixo de 40%":"basta para o veículo que mais gasta peça"}). Frota inteira: ${revisao} un.</div><div class="botoesv">${bt(1,"+1")}${bt(5,"+5")}${falta?bt(falta,"Até o mínimo +"+falta,""):""}</div><div class="pedido">${campoQtd(k,"Qtd.")}${botaoLote(k,"Comprar")}</div></div>`;
   }).join("");
  }
  // parados que precisam de serviço primeiro, depois em serviço, em viagem e em dia
@@ -1149,7 +1170,8 @@ document.addEventListener("click",e=>{
  const b=e.target.closest("button[data-a]");if(!b)return;
  const a=b.dataset.a,i=+b.dataset.i;
  if(a!=="reset")confirmar=false;
- if(CFG.confirmar&&["buy","infra","porto","montar","peca","contratar"].includes(a)&&!confirm("Confirmar: "+(a==="buy"?"comprar "+V[i].n+" por "+brl(V[i].price):a==="porto"?(i?"comprar":"alugar")+" o "+PORTOS[b.dataset.t].n+" por "+brl(i?PORTOS[b.dataset.t].compra:PORTOS[b.dataset.t].aluguel)+(i?"":" por dia"):a==="contratar"?"contratar "+EQUIPE[b.dataset.t].n.toLowerCase()+" por "+brl(EQUIPE[b.dataset.t].adm):a==="montar"?"montar a oficina por "+brl(OFI):a==="peca"?"comprar peças por "+brl(precoPeca(b.dataset.t)*i):(i?"comprar":"alugar")+" o "+INFRA[b.dataset.t].n.toLowerCase())+"?"))return;
+ if(document.activeElement&&document.activeElement.dataset.qp)document.activeElement.blur();
+ if(CFG.confirmar&&["buy","infra","porto","montar","peca","pedido","contratar"].includes(a)&&!confirm("Confirmar: "+(a==="buy"?"comprar "+V[i].n+" por "+brl(V[i].price):a==="porto"?(i?"comprar":"alugar")+" o "+PORTOS[b.dataset.t].n+" por "+brl(i?PORTOS[b.dataset.t].compra:PORTOS[b.dataset.t].aluguel)+(i?"":" por dia"):a==="contratar"?"contratar "+EQUIPE[b.dataset.t].n.toLowerCase()+" por "+brl(EQUIPE[b.dataset.t].adm):a==="montar"?"montar a oficina por "+brl(OFI):a==="peca"?"comprar peças por "+brl(precoPeca(b.dataset.t)*i):a==="pedido"?"comprar "+loteDe(b.dataset.t).un+" peças por "+brl(loteDe(b.dataset.t).v):(i?"comprar":"alugar")+" o "+INFRA[b.dataset.t].n.toLowerCase())+"?"))return;
  if(a==="cfg"){const k=b.dataset.t,v=b.dataset.v;
   if(v===undefined)CFG[k]=!CFG[k];
   else{CFG[k]=k==="inicio"?v:+v;if(k==="ordem")ordem=CFG.ordem}
@@ -1182,6 +1204,7 @@ document.addEventListener("click",e=>{
  if(a==="recusar"){S.jobs=S.jobs.filter(j=>j.id!==+b.dataset.j);S.prox=Date.now()+8000;fill()}
  if(a==="era")loja=b.dataset.t;
  if(a==="montar"&&!S.oficina&&S.money>=OFI&&level()>=OFN){S.money-=OFI;S.oficina=true;lanca("Montagem da oficina diesel",-OFI,"inv");toast("Oficina diesel montada")}
+ if(a==="pedido"&&S.oficina){const t=b.dataset.t,{itens,un,v}=loteDe(t);if(un&&S.money>=v){for(const [k,q] of itens){const c=precoPeca(k)*q;S.money-=c;S.estoque[k]+=q;lanca("Peças · "+PECAS[k][1]+" ("+q+")",-c,"manut")}delete qp[t];toast("+"+un+" peças · "+brl(v)+" · caixa "+brl(S.money))}}
  if(a==="peca"&&S.oficina){const k=b.dataset.t,v=precoPeca(k)*i;if(S.money>=v){S.money-=v;S.estoque[k]+=i;lanca("Peças · "+PECAS[k][1]+" ("+i+")",-v,"manut");toast("+"+i+" "+PECAS[k][1]+" · "+brl(v)+" · caixa "+brl(S.money))}}
  if(a==="serv"&&S.fleet[i]&&servico(S.fleet[i],b.dataset.t))toast("Serviço iniciado · "+S.fleet[i].placa)
  if(a==="follow"){follow=follow===i?null:i;view=null;if(tab!=="map"){tab="map";follow=i}}
