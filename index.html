@@ -277,6 +277,13 @@ table.ext td{padding:8px;font-size:12px;line-height:1.35}
 #full{font-size:18px}
 .pedido{display:flex;gap:6px;margin-top:8px}.pedido input{width:96px;flex:none;margin:0;padding:9px 10px;font-size:16px;background:#0d1328}
 .pedido button{flex:1;margin:0;padding:8px}.pedido button small{display:block;font-weight:500;font-size:11px;opacity:.85}
+#fin .subs{flex-wrap:wrap;overflow:visible}#fin .subs button{flex:1 0 22%}#fin .subs2 button{flex:1 0 auto}
+.subs2{margin-top:-2px}.subs2 button{border-radius:99px;font-size:12.5px;padding:7px 12px}
+.card.imp{display:block;font-variant-numeric:tabular-nums}.card.imp>small{display:block}.card.imp>b.t{display:block;margin:1px 0 6px}.card.imp.atual{border-color:#ffc62e66}.card.imp .mut{margin:4px 0}
+.metricas{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}.metricas div,.req,.inv{border:1px solid var(--line);border-radius:10px;padding:7px 9px}
+.card.imp small{font-size:11px;color:var(--mut)}.metricas small,.req small,.inv small{display:block}.metricas b,.inv b{font-size:15px}
+.req{display:flex;justify-content:space-between;align-items:center;margin-top:10px;border-style:dashed}.req b{font-size:13px}.req.ok b{color:var(--ok)}
+.inv{display:flex;justify-content:space-between;gap:8px;margin-top:6px}.inv div+div{text-align:right}.card.imp button.wide{width:100%;margin:8px 0 0}
 </style>
 </head>
 <body>
@@ -345,7 +352,7 @@ function portos(){
 const meusPortos=()=>Object.keys(portos()).filter(k=>PORTOS[k]);
 const navio=f=>V[f.t].modo==="mar";
 const atracados=k=>S.fleet.filter(f=>navio(f)&&f.porto===k).length;
-const portoLivre=()=>meusPortos().find(k=>atracados(k)<PORTOS[k].vagas);
+const portoLivre=()=>meusPortos().find(k=>atracados(k)<vagasPorto(k));
 // navios sem porto (jogos antigos) vão para o primeiro com vaga
 function atraca(){for(const f of S.fleet)if(navio(f)&&!portos()[f.porto]){const k=portoLivre()||meusPortos()[0];if(k)f.porto=k}}
 const temInfra=m=>m==="mar"?meusPortos().length>0:!INFRA[m]||!!S[INFRA[m].campo];
@@ -353,9 +360,9 @@ const escoltaLivre=()=>S.fleet.find(f=>!carrega(f)&&livre(f));
 let loja="antigos",grupoFrota="todos";
 const saudeSelo=c=>`<span class="saude ${c<30?"ruim":c<60?"media":""}">${c<30?"Crítico":c<60?"Desgaste":"Condição"} ${c}%</span>`;
 // segundos de viagem: caminhão mais novo entrega mais rápido
-const duracao=(t,km)=>Math.round((30+Math.sqrt(km)*9)*(1.5-(V[t].ano-1978)/47*.85)*(V[t].vel||1)*(ativo("rast")?.9:1));
+const duracao=(t,km)=>Math.round((30+Math.sqrt(km)*9)*(1.5-(V[t].ano-1978)/47*.85)*(V[t].vel||1)*(ativo("rast")?.9:1)*(1-ef("tempo")));
 const AJUSTE_FRETE=1.5,AJUSTE_MANUT=1.05;
-const frete=(f,j)=>Math.round(j.pay*V[f.t].bonus*AJUSTE_FRETE*(j.esc?1.8:1)*(1+.04*ativo("ven")));
+const frete=(f,j)=>Math.round(j.pay*V[f.t].bonus*AJUSTE_FRETE*(j.esc?1.8:1)*(1+.04*ativo("ven"))*bonusFrete(f,j));
 const ocupado=f=>f.ate>Date.now();
 const tempo=t=>Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
 const resta=f=>tempo(Math.max(0,Math.ceil((f.ate-Date.now())/1000)));
@@ -396,10 +403,10 @@ function ajustaEquipe(){
   toast(EQUIPE[k].n+": "+fora+(fora>1?" saíram":" saiu")+" do quadro por falta de veículo")}
 }
 const fracMot=f=>V[f.t].modo&&V[f.t].modo!=="escolta"?0:Math.min(1,ativo("mot")/Math.max(1,naEstrada()));
-const imposto=()=>ativo("cont")?.06:IMPOSTO;
+const imposto=()=>(ativo("cont")?.06:IMPOSTO)-ef("imp");
 // internacional por terra: frete triplo, diesel +60%, pedágio em dobro e taxa de fronteira
 const foraTerra=(f,j)=>!!j.intl&&!V[f.t].modo;
-const aduana=(f,j)=>foraTerra(f,j)?Math.round(j.km*.5):0;
+const aduana=(f,j)=>foraTerra(f,j)?Math.round(j.km*.5*(1-Math.min(.75,ef("fronteira")))):0;
 const pedagioDe=(f,j)=>pedagio(j.km)*(foraTerra(f,j)?2:1);
 const taxasDe=t=>t.taxas??pedagio(t.km);
 // porte da empresa: os custos de estrutura crescem do nível 10 (zero) ao 60 (cheio)
@@ -420,6 +427,7 @@ const lucroDe=m=>m.bruto-CAT.slice(1).reduce((t,c)=>t+m[c],0);
 function despesasFixas(){
  const fixas=[["Salários da operação","sal",S.fleet.reduce((t,f)=>t+({mar:30000,ar:40000}[V[f.t].modo]||1000),0)],["Aluguel e estrutura da sede","sede",250*S.fleet.length],["Seguro da frota","seg",Math.round(S.fleet.reduce((t,f)=>t+V[f.t].price,0)*.01)],["Contabilidade e sistemas","adm",300]];
  if(S.oficina)fixas.push(["Salário do mecânico","sal",1800]);
+ if(custoFiliais())fixas.push(["Manutenção das filiais","sede",custoFiliais()]);
  for(const [k,c] of Object.entries(EQUIPE)){const m=membro(k);if(m.q&&m.usou)fixas.push([c.n+(m.q>1?" ("+m.q+")":""),"sal",c.sal*m.q])}
  return fixas;
 }
@@ -482,7 +490,7 @@ function pedidoFora(f){
 }
 function ofertaContrato(f){
  const j=novoPedido(f),total=3+(Math.random()*3|0);
- return {...j,total,feitas:0,bonus:Math.round(j.pay*AJUSTE_FRETE*total*.3/100)*100};
+ return {...j,total,feitas:0,bonus:Math.round(j.pay*AJUSTE_FRETE*total*.3*(1+ef("contrato"))/100)*100};
 }
 function fill(){
  // descarta cargas internacionais por terra geradas com a regra antiga
@@ -515,7 +523,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 // diesel muda a cada mês do jogo; R$ 6,00 é a base dos consumos da tabela
 const DIESEL=[6,6.19,5.89,6.35,6.09,6.49];
 const diesel=()=>DIESEL[((S.mes?S.mes.n:1)-1)%DIESEL.length];
-const cost=(f,j)=>Math.round(j.km*V[f.t].fuel*(diesel()/6)*(f.wear>60?1.3:1)*(foraTerra(f,j)?1.6:1)*(1-.1*fracMot(f)));
+const cost=(f,j)=>Math.round(j.km*V[f.t].fuel*(diesel()/6)*(f.wear>60?1.3:1)*(foraTerra(f,j)?1.6:1)*(1-.1*fracMot(f))*(1-ef("diesel"))*(aereo(f)?1-.02*soma(imp().hang)/Math.max(1,S.fleet.filter(aereo).length):1));
 const fixCost=f=>Math.round(150+V[f.t].price*.002);
 // Imprevisto: mais provável em viagem longa e com veículo desalinhado
 function imprevisto(f,j){
@@ -557,7 +565,7 @@ function servico(f,k){
 function fix(f){servico(f,"alin")}
 // navios e aviões percorrem distâncias enormes: o desgaste conta 1/20
 function desgasta(f,dist,extra){
- const km=aereo(f)?dist/20:dist,d=V[f.t].desg*(ativo("sup")?.75:1);
+ const km=aereo(f)?dist/20:dist,d=V[f.t].desg*(ativo("sup")?.75:1)*(1-ef("desg"));
  f.oleo=Math.max(0,saude(f,"oleo")-Math.round(km*.012*d));f.freio=Math.max(0,saude(f,"freio")-Math.round(km*.009*d));f.pneu=Math.max(0,saude(f,"pneu")-Math.round(km*.007*d*(f.wear>60?1.6:1)));
  f.wear=Math.min(100,Math.round(f.wear+(5+km*.01)*d+extra));
 }
@@ -586,9 +594,13 @@ function gerente(){
  S.fleet.forEach((f,i)=>{const j=carrega(f)&&melhorDe(f,false);if(j){send(i,j.id);fez=true}});
  return fez;
 }
+let gravado=0;
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&S)save()});
 function tick(){
  if(!S.sede&&S.empresa)return;
  let changed=cobraDiarias();
+ if(S.empresa){if(offline())changed=true;if(obras())changed=true;if(Date.now()-gravado>30000){gravado=Date.now();save()}}
+ document.querySelectorAll("[data-fim]").forEach(e=>e.textContent=restante(+e.dataset.fim));
  for(const f of S.fleet){
   if(f.trip&&Date.now()>=f.trip.end){
    const lv=level();
@@ -994,7 +1006,7 @@ function ajustes(){
   <div class="campo"><span>Cor da empresa</span><div class="cores">${CORES.map((c,i)=>`<button data-a="corS" data-i="${i}" style="--c:${c[0]}" aria-label="Cor ${["amarela","azul","verde","laranja"][i]}" aria-pressed="${S.cor===i}">${S.cor===i?"✓":""}</button>`).join("")}</div>
   <div class="previa" aria-hidden="true"><span class="anel">${level()}</span><span class="faixav"><b>${esc(S.empresa)}</b><small>Sua frota e sede</small></span><span class="pino"></span></div></div>`)
  +grupo("Seus dados",`<div class="mut">Save local neste dispositivo. Guarde um código antes de trocar de aparelho.</div><div class="mut">Último backup: <b>${quando||"nenhum ainda"}</b></div><textarea id="backup" placeholder="Para restaurar, cole aqui o código salvo" aria-label="Código de backup">${codigo}</textarea><button class="wide" data-a="copiar">Copiar backup</button><button class="sec wide" data-a="restaurar">Restaurar backup</button>`)
- +grupo("Zona de perigo",confirmar?`<div class="perigo"><b>Apagar a empresa ${esc(S.empresa)}?</b><p>Frota, dinheiro e progresso serão perdidos.${quando?"":" Você ainda não fez nenhum backup."}</p><button class="wide sec" data-a="cancelareset">Cancelar</button><button class="wide risco cheio" data-a="reset">Sim, apagar tudo</button></div>`:`<button class="wide risco" data-a="reset">Encerrar empresa e recomeçar</button>`)
+ +grupo("Zona de perigo",confirmar?`<div class="perigo"><b>Apagar a empresa ${esc(S.empresa)}?</b><p>Frota, dinheiro e progresso serão perdidos. A Sede (nível ${M.hq}) é mantida.${quando?"":" Você ainda não fez nenhum backup."}</p><button class="wide sec" data-a="cancelareset">Cancelar</button><button class="wide risco cheio" data-a="reset">Sim, apagar tudo</button></div>`:`<button class="wide risco" data-a="reset">Encerrar empresa e recomeçar</button>`)
  +grupo("Sobre",`<div class="opc"><span>Versão</span><span class="mut">${VERSAO==="web"?"Web":VERSAO}</span></div><button class="sec wide" data-a="folha" data-t="ajuda">Como jogar</button><button class="sec wide" data-a="padrao">Restaurar ajustes padrão</button>`);
 }
 // o botão de salvar só acende quando o nome mudou
@@ -1007,7 +1019,8 @@ function restaura(txt){
  let d;try{d=JSON.parse(txt)}catch(e){}
  if(!d||!d.empresa||!Array.isArray(d.fleet)||!d.fleet.length||!d.fleet.every(f=>V[f.t])||!d.mes||!Array.isArray(d.log))return toast("Código inválido. Cole o backup completo.",true);
  if(!confirm("Trocar o progresso atual pelo backup de "+d.empresa+"?"))return;
- S=d;save();try{sessionStorage.setItem("rc_restaurado","1")}catch(e){}location.reload();
+ if(d.meta){M={hq:Math.max(M.hq,Math.min(7,+d.meta.hq||1)),obra:M.obra||+d.meta.obra||0};salvaMeta()}delete d.meta;
+ S=d;S.visto=Date.now();save();try{sessionStorage.setItem("rc_restaurado","1")}catch(e){}location.reload();
 }
 function aplicaCfg(){document.body.classList.toggle("grande",!!CFG.texto);document.body.classList.toggle("semanim",!CFG.anim)}
 function folha(){
@@ -1034,6 +1047,7 @@ function folha(){
  <li>Aceite uma carga, espere o caminhão ir e voltar e receba o frete.</li>
  <li>Internacional por terra exige caminhão de 2015 ou mais novo. Paga o triplo do nacional na mesma distância, com mais despesas.</li>
  <li>Em Empresa → Equipe você contrata, pausa e demite. O salário é cobrado no fim do mês de quem trabalhou nele.</li>
+ <li>Em Empresa → Sede e Hubs você investe o excedente de caixa em prédio, filiais, ativos e projetos. A Sede continua sua mesmo se recomeçar.</li>
  <li>Cada frete paga ${Math.round(imposto()*100)}% de imposto, mais pedágio e combustível. Empresas maiores pagam imposto extra e outros custos por viagem.</li>
  <li>O mês fecha a cada 8 entregas por caminhão. Aí são cobrados os custos fixos.</li>
  <li>O preço do diesel muda a cada mês e altera o custo das viagens.</li>
@@ -1093,23 +1107,155 @@ function listaPortos(l){
  const nivel=INFRA.mar.nivel;
  return `<p class="mut">Compre ou alugue portos (nível ${nivel}). Cada um tem vagas limitadas para navios, e portos maiores pagam fretes mais altos. O aluguel é cobrado por diária, uma por dia (no máximo ${MAX_DIARIAS} acumuladas com o jogo fechado).</p>`+Object.entries(PORTOS).sort((a,b)=>b[1].compra-a[1].compra).map(([k,p])=>{
   const dono=portos()[k],bt=(compra,nome)=>`<button class="${compra?"":"sec"}" data-a="porto" data-t="${k}" data-i="${compra}" ${l<nivel||S.money<(compra?p.compra:p.aluguel)?"disabled":""}>${nome}</button>`;
-  return `<div class="card"><div class="g"><b class="t">${p.n} · ${p.uf}</b><div class="mut">${p.vagas} ${p.vagas===1?"vaga":"vagas"} · frete de navio +${p.bonus}%</div><div class="mut">${dono?(dono==="alugado"?"Alugado · "+brl(p.aluguel)+" por dia":"Comprado")+" · "+atracados(k)+"/"+p.vagas+" navios":"Comprar "+brl(p.compra)+" · diária "+brl(p.aluguel)}</div></div>${dono==="comprado"?"":`<div class="acoes">${bt(1,l<nivel?"Nível "+nivel:"Comprar")}${dono?"":bt(0,"Alugar")}</div>`}</div>`;
+  return `<div class="card"><div class="g"><b class="t">${p.n} · ${p.uf}</b><div class="mut">${vagasPorto(k)} ${vagasPorto(k)===1?"vaga":"vagas"} · frete de navio +${p.bonus}%</div><div class="mut">${dono?(dono==="alugado"?"Alugado · "+brl(p.aluguel)+" por dia":"Comprado")+" · "+atracados(k)+"/"+vagasPorto(k)+" navios":"Comprar "+brl(p.compra)+" · diária "+brl(p.aluguel)}</div></div>${dono==="comprado"?"":`<div class="acoes">${bt(1,l<nivel?"Nível "+nivel:"Comprar")}${dono?"":bt(0,"Alugar")}</div>`}</div>`;
  }).join("")+"<h2>Navios</h2>";
+}
+// ===== Império: sede em 7 níveis, filiais, ativos, P&D, licenças e mega-projetos =====
+const SEDES=[
+ {n:"Andar de escritório",nivel:1,custo:0,obra:0,renda:0,off:2},
+ {n:"Prédio de escritórios",nivel:10,custo:150000,obra:120,renda:2,off:4},
+ {n:"Centro empresarial",nivel:20,custo:600000,obra:900,renda:4,off:6},
+ {n:"Sede",nivel:30,custo:2500000,obra:3600,renda:7,off:8},
+ {n:"Campus logístico",nivel:45,custo:8000000,obra:14400,renda:10,off:12},
+ {n:"Arranha-céu",nivel:60,custo:25000000,obra:43200,renda:14,off:16},
+ {n:"Torre da holding",nivel:75,custo:80000000,obra:86400,renda:20,off:24}];
+// a Sede é da pessoa, não da empresa: fica guardada à parte e sobrevive a um recomeço
+const META="rc_meta";
+let M={hq:1,obra:0};
+try{M={...M,...JSON.parse(localStorage.getItem(META)||"{}")}}catch(e){}
+const salvaMeta=()=>{try{localStorage.setItem(META,JSON.stringify(M))}catch(e){}};
+const sedeAtual=()=>SEDES[M.hq-1]||SEDES[0];
+const ITENS={
+ carro:{g:"ativos",n:"Carro executivo",d:"Fecha contratos melhores: bônus de contrato +20%.",custo:250000,nivel:15,ef:{contrato:.2}},
+ heli:{g:"ativos",n:"Helicóptero executivo",d:"Planejamento tributário de perto: imposto sobre o frete 1 ponto menor.",custo:4000000,nivel:40,ef:{imp:.01}},
+ jato:{g:"ativos",n:"Jato corporativo",d:"Abre rotas VIP: frete internacional +8% e taxa de fronteira 50% menor.",custo:40000000,nivel:60,ef:{intl:.08,fronteira:.5}},
+ telem:{g:"pd",n:"Telemetria",d:"Diesel 3% menor por nível.",custo:300000,nivel:12,max:3,ef:{diesel:.03}},
+ pneus:{g:"pd",n:"Pneus inteligentes",d:"Desgaste 6% menor por nível.",custo:500000,nivel:18,max:3,ef:{desg:.06}},
+ rotas:{g:"pd",n:"Roteirização",d:"Viagens 3% mais rápidas por nível.",custo:800000,nivel:25,max:3,ef:{tempo:.03}},
+ perig:{g:"lic",n:"Cargas perigosas",d:"Frete nacional +4%.",custo:1000000,nivel:20,ef:{nac:.04}},
+ aduan:{g:"lic",n:"Habilitação aduaneira",d:"Taxa de fronteira 25% menor.",custo:3000000,nivel:35,ef:{fronteira:.25}},
+ iso:{g:"lic",n:"Certificação ISO 9001",d:"Bônus de contrato +10%.",custo:5000000,nivel:45,ef:{contrato:.1}},
+ seco:{g:"mega",n:"Porto seco",d:"Viagens 5% mais rápidas.",custo:30000000,nivel:40,obra:7200,ef:{tempo:.05}},
+ inter:{g:"mega",n:"Hub intermodal",d:"Todos os fretes +5%.",custo:60000000,nivel:55,obra:21600,ef:{frete:.05}},
+ ferro:{g:"mega",n:"Corredor ferroviário",d:"Diesel 10% menor.",custo:150000000,nivel:70,obra:43200,ef:{diesel:.1}}};
+const FILIAIS={
+ gar:{n:"Garagem",cidades:["Vitória/ES","São Paulo/SP","Salvador/BA","Recife/PE","Curitiba/PR","Goiânia/GO"],custo:[400000,1000000,2500000,6000000],nivel:[8,16,28,45],porNivel:2},
+ hang:{n:"Hangar",cidades:["Vitória/ES","Guarulhos/SP","Campinas/SP","Rio de Janeiro/RJ","Manaus/AM"],custo:[6000000,12000000,20000000,32000000],nivel:[60,64,68,72],porNivel:2}};
+function imp(){if(!S.imp)S.imp={itens:{},obra:{},gar:{},hang:{},porto:{},inv:0};return S.imp}
+const tem=id=>imp().itens[id]||0;
+const ef=k=>Object.entries(ITENS).reduce((t,[id,x])=>t+(x.ef[k]||0)*tem(id),0);
+const soma=o=>Object.values(o).reduce((t,v)=>t+v,0);
+const nivelPorto=k=>imp().porto[k]||1;
+const vagasPorto=k=>PORTOS[k].vagas+nivelPorto(k)-1;
+const vagasFrota=()=>vagas(level())+FILIAIS.gar.porNivel*soma(imp().gar);
+// bônus que multiplica o frete de um pedido
+function bonusFrete(f,j){
+ const extra=ef("frete")+(j.intl?ef("intl"):ef("nac"))+.05*(imp().gar[j.city]||0)+(V[f.t].modo==="mar"&&f.porto?.02*(nivelPorto(f.porto)-1):0);
+ return (1+sedeAtual().renda/100)*(1+extra);
+}
+// manutenção mensal das filiais: 0,5% do que foi investido nelas
+const custoFiliais=()=>{const i=imp();let t=0;
+ for(const k of ["gar","hang"])for(const n of Object.values(i[k]))t+=FILIAIS[k].custo.slice(0,n).reduce((a,b)=>a+b,0);
+ for(const [k,n] of Object.entries(i.porto))if(PORTOS[k])for(let x=2;x<=n;x++)t+=PORTOS[k].compra*.25*(x-1);
+ return Math.round(t*.005)};
+const reserva=()=>despesasFixas().reduce((t,x)=>t+x[2],0);
+const excedente=()=>Math.max(0,S.money-reserva());
+const duraTxt=s=>s<3600?Math.round(s/60)+" min":s/3600+" h";
+const restante=fim=>{const s=Math.max(0,Math.ceil((fim-Date.now())/1000));return s>=3600?Math.floor(s/3600)+" h "+Math.floor(s%3600/60)+" min":tempo(s)};
+function investe(nome,custo){S.money-=custo;imp().inv+=custo;lanca(nome,-custo,"inv")}
+// o que cada botão de investimento faria: [nome, custo, nível exigido, ação] ou null
+function proposta(t,k){
+ const i=imp();
+ if(t==="sede"){const x=SEDES[M.hq];if(!x||M.obra)return null;return [x.n,x.custo,x.nivel,()=>{M.obra=Date.now()+x.obra*1000;salvaMeta()}]}
+ if(t==="item"){const x=ITENS[k],n=tem(k);if(!x||n>=(x.max||1)||i.obra[k])return null;
+  return [x.n,x.custo*(n+1),x.nivel,()=>{if(x.obra)i.obra[k]=Date.now()+x.obra*1000;else i.itens[k]=n+1}]}
+ if(t==="porto"){const n=nivelPorto(k);if(portos()[k]!=="comprado"||n>=4)return null;
+  return [PORTOS[k].n+" · nível "+(n+1),PORTOS[k].compra*.25*n,INFRA.mar.nivel,()=>i.porto[k]=n+1]}
+ const x=FILIAIS[t],n=i[t][k]||0;if(!x||n>=4||(t==="hang"&&!S.aero))return null;
+ return [x.n+" "+k.split("/")[0]+" · nível "+(n+1),x.custo[n],x.nivel[n],()=>i[t][k]=n+1];
+}
+// requisito (nível) e investimento (dinheiro e prazo) sempre em blocos separados
+function blocos(t,k,obra){
+ const p=proposta(t,k);if(!p)return "";
+ const [,custo,nivel]=p,ok=level()>=nivel,cabe=custo<=excedente();
+ return `<div class="req ${ok?"ok":""}"><small>Requisito</small><b>${ok?"✓":"🔒"} Nível ${nivel}</b></div>
+ <div class="inv"><div><small>Investimento</small><b>${brl(custo)}</b></div>${obra?`<div><small>Obra</small><b>${duraTxt(obra)}</b></div>`:""}</div>
+ <button class="wide" data-a="investir" data-t="${t}" data-k="${k}" ${ok&&cabe?"":"disabled"}>${!ok?"Bloqueado":!cabe?"Excedente insuficiente":obra?"Iniciar obra":"Investir"}</button>`;
+}
+const emObra=fim=>`<div class="req ok"><small>Obra em andamento</small><b>Pronto em <span data-fim="${fim}">${restante(fim)}</span></b></div>`;
+const metricas=a=>`<div class="metricas">${a.map(([t,v])=>`<div><small>${t}</small><b>${v}</b></div>`).join("")}</div>`;
+const cabecaImp=()=>`<div class="kpis curtos">${kpi("Excedente",curto(excedente()),"pos")}${kpi("Reserva do mês",curto(reserva()))}</div><p class="mut">Só o excedente pode ser investido: o caixa menos os custos fixos do mês.</p>`;
+const abas2=(lista,atual)=>`<div class="subs subs2">${lista.map(([k,n])=>`<button class="${atual===k?"":"sec"}" data-a="sub2" data-t="${k}">${n}</button>`).join("")}</div>`;
+let aba2={sede:"predio",hubs:"gar"};
+function telaSede(){
+ const a=sedeAtual(),qual=aba2.sede;
+ let h=abas2([["predio","Prédio"],["ativos","Ativos"],["pd","P&D"],["lic","Licenças"],["mega","Mega-projetos"]],qual)+cabecaImp();
+ if(qual==="predio"){
+  h+=`<div class="card imp atual"><small class="mut">Nível ${M.hq} de 7 · permanente</small><b class="t">${a.n}</b>${metricas([["Renda de viagem","+"+a.renda+"%"],["Janela offline",a.off+" h"]])}<p class="mut">A janela offline vale com o Gerente ativo e o despacho ligado.</p></div>`;
+  h+=SEDES.map((x,i)=>[x,i+1]).slice(M.hq).map(([x,n])=>`<div class="card imp"><small class="mut">Nível ${n}</small><b class="t">${x.n}</b>${metricas([["Renda de viagem","+"+x.renda+"%"],["Janela offline",x.off+" h"]])}${n===M.hq+1?(M.obra?emObra(M.obra):blocos("sede","",x.obra)):`<p class="mut">Disponível depois do nível ${n-1} da sede.</p>`}</div>`).join("");
+ }else{
+  h+=Object.entries(ITENS).filter(([,x])=>x.g===qual).map(([id,x])=>{
+   const n=tem(id),max=x.max||1,obra=imp().obra[id];
+   return `<div class="card imp${n?" atual":""}"><small class="mut">${max>1?"Nível "+n+" de "+max:n?"Ativo":obra?"Em obra":"Disponível para investir"}</small><b class="t">${x.n}</b><div class="mut">${x.d}</div>${obra?emObra(obra):blocos("item",id,x.obra)}</div>`;
+  }).join("");
+ }
+ return h;
+}
+// veículos sem viagem são lotados nas filiais, na ordem da lista; o resto fica na matriz
+function lotacao(t){
+ const lista=S.fleet.filter(t==="gar"?terra:aereo).filter(f=>!f.trip);let resto=lista.length;const o={};
+ for(const c of FILIAIS[t].cidades){const q=Math.min(resto,FILIAIS[t].porNivel*(imp()[t][c]||0));o[c]=q;resto-=q}
+ return {o,resto,total:lista.length};
+}
+function telaHubs(){
+ const qual=aba2.hubs;
+ let h=abas2([["gar","Garagens"],["hang","Hangares"],["porto","Portos"]],qual)+cabecaImp();
+ if(qual==="porto"){
+  h+=meusPortos().map(k=>{const n=nivelPorto(k),dono=portos()[k];
+   return `<div class="card imp atual"><small class="mut">Nível ${n}/4 · ${dono==="alugado"?"alugado":"próprio"}</small><b class="t">${PORTOS[k].n}</b>${metricas([["Atracados",atracados(k)+" / "+vagasPorto(k)],["Frete de navio","+"+(PORTOS[k].bonus+2*(n-1))+"%"]])}${dono==="comprado"?blocos("porto",k):'<p class="mut">Compre o porto para ampliar.</p>'}</div>`}).join("");
+  return h+listaPortos(level()).replace("<h2>Navios</h2>","");
+ }
+ const x=FILIAIS[qual],l=lotacao(qual),nome=qual==="gar"?"veículos de estrada":"aviões";
+ if(qual==="hang"&&!S.aero)return h+`<div class="card imp"><b class="t">Aeroporto necessário</b><div class="mut">Hangares abrem depois que a empresa tem aeroporto (nível ${INFRA.ar.nivel}). Alugue ou compre em Frota → Comprar veículos → Aviões.</div></div>`;
+ h+=`<p class="mut">${l.total} ${nome} parados agora · ${l.resto} na matriz. ${qual==="gar"?"Cada nível: +2 vagas de frota e +5% de frete para a cidade.":"Cada nível: 2 posições, combustível de avião 2% menor."} Manutenção das filiais: ${brl(custoFiliais())}/mês.</p>`;
+ h+=x.cidades.map(c=>{const n=imp()[qual][c]||0;
+  return `<div class="card imp${n?" atual":""}"><small class="mut">Nível ${n}/4</small><b class="t">${x.n} · ${c}</b>${n?metricas([["Estacionados",l.o[c]+" / "+x.porNivel*n],qual==="gar"?["Frete para a cidade","+"+5*n+"%"]:["Combustível","-"+2*n+"%"]]):""}${n<4?blocos(qual,c):'<p class="mut">Filial no nível máximo.</p>'}</div>`}).join("");
+ return h;
+}
+// obras terminam em tempo real, mesmo com o jogo fechado
+function obras(){
+ let fez=false;const agora=Date.now();
+ if(M.obra&&agora>=M.obra){M.obra=0;M.hq=Math.min(7,M.hq+1);salvaMeta();toast("Obra concluída: "+sedeAtual().n+"!",true);fez=true}
+ for(const [id,fim] of Object.entries(imp().obra))if(agora>=fim){delete S.imp.obra[id];S.imp.itens[id]=1;toast("Obra concluída: "+ITENS[id].n+"!",true);fez=true}
+ return fez;
+}
+// com o jogo fechado, o gerente mantém a frota rodando a 5% do ritmo normal, até o limite da sede
+function offline(){
+ const agora=Date.now(),fora=S.visto?(agora-S.visto)/1000:0;S.visto=agora;
+ if(fora<600||!ativo("ger")||membro("ger").desp===false)return false;
+ const porSeg=S.fleet.filter(f=>carrega(f)&&f.viagens).reduce((t,f)=>t+Math.max(0,(f.res||0)/f.viagens/duracao(f.t,(f.km||0)/f.viagens/2||100)),0);
+ const seg=Math.min(fora,sedeAtual().off*3600),v=Math.round(porSeg*seg*.05);
+ if(!v)return false;
+ S.money+=v;lanca("Operação offline",v,"bruto");
+ toast("Enquanto você esteve fora ("+(seg/3600).toLocaleString("pt-BR",{maximumFractionDigits:1})+" h): "+brl(v),true);
+ return true;
 }
 function admin(){
  const m=S.mes,ant=S.hist[S.hist.length-1],todos=[...S.hist,m];
  const soma=k=>todos.reduce((t,x)=>t+x[k],0),fat=soma("bruto"),lucro=todos.reduce((t,x)=>t+lucroDe(x),0);
  const frota=S.fleet.reduce((t,f)=>t+V[f.t].price*.6,0);
- const infra=meusPortos().filter(k=>S.portos[k]==="comprado").reduce((t,k)=>t+PORTOS[k].compra,0)+(S.aero==="comprado"?INFRA.ar.compra:0)+(S.oficina?OFI:0);
- let h=`<div class="subs">${[["resumo","Resumo"],["eq","Equipe"],["dre","DRE"],["veic","Frota"],["extrato","Extrato"]].map(([k,n])=>`<button class="${sub===k?"":"sec"}" data-a="sub" data-t="${k}">${n}</button>`).join("")}</div>`;
+ const infra=meusPortos().filter(k=>S.portos[k]==="comprado").reduce((t,k)=>t+PORTOS[k].compra,0)+(S.aero==="comprado"?INFRA.ar.compra:0)+(S.oficina?OFI:0)+imp().inv;
+ let h=`<div class="subs">${[["resumo","Resumo"],["eq","Equipe"],["dre","DRE"],["veic","Frota"],["extrato","Extrato"],["sede","Sede"],["hubs","Hubs"]].map(([k,n])=>`<button class="${sub===k?"":"sec"}" data-a="sub" data-t="${k}">${n}</button>`).join("")}</div>`;
  if(sub==="eq")h+=telaEquipe();
+ if(sub==="sede")h+=telaSede();
+ if(sub==="hubs")h+=telaHubs();
  if(sub==="resumo"){
   const max=Math.max(1,...todos.map(x=>Math.abs(lucroDe(x))));
   const periodo=todos.length>1?"Meses "+todos[0].n+" a "+m.n:"Mês "+m.n,invest=m.inv||0,res=lucroDe(m);
   const lin=(n,v,c="")=>`<tr class="${c}"><td>${n}</td><td>${val(v)}</td></tr>`;
   h+=`<p class="mut">${periodo} · toque num cartão para ver o valor inteiro.</p><div class="kpis">${cartao("Faturamento",fat)}${cartao("Despesas",fat-lucro)}${cartao("Lucro líquido",lucro,lucro<0?"neg":"pos")}${kpi("Margem líquida",fat?Math.round(lucro/fat*100)+"%":"–")}${cartao("Caixa",S.money,S.money<0?"neg":"")}${cartao("Patrimônio total",S.money+frota+infra)}</div>`
   +`<h2>Do lucro ao caixa · mês ${m.n}</h2><table>${lin("Lucro líquido do mês",res)}${lin(invest<0?"Vendas menos compras":"Investido em veículos e estrutura",-invest)}${lin("Efeito no caixa",res-invest,"tot")}</table><p class="mut">O lucro não fica parado: o que você gasta em veículos, portos, aeroporto e oficina sai do caixa e vira patrimônio.</p>`
-  +`<h2>Seu patrimônio</h2><table>${lin("Caixa",S.money)}${lin("Frota (revenda a 60%)",frota)}${lin("Portos, aeroporto e oficina",infra)}${lin("Patrimônio total",S.money+frota+infra,"tot")}</table>`
+  +`<h2>Seu patrimônio</h2><table>${lin("Caixa",S.money)}${lin("Frota (revenda a 60%)",frota)}${lin("Estrutura, filiais e ativos",infra)}${lin("Patrimônio total",S.money+frota+infra,"tot")}</table>`
   +`<h2>Mês ${m.n} · ${m.entregas} de ${metaMes()} entregas</h2><div class="bar"><i style="width:${Math.min(100,m.entregas/metaMes()*100)}%"></i></div><p class="mut">No fechamento entram salários, sede, seguro e contabilidade.</p>`
   +`<h2>Resultado por mês</h2><table>${todos.map((x,i)=>[x,todos[i-1]]).reverse().map(([x,a])=>`<tr><td>Mês ${x.n}${x===m?" (parcial)":""}<div class="meter"><i class="${lucroDe(x)<0?"n":""}" style="width:${Math.abs(lucroDe(x))/max*100}%"></i></div></td><td>${val(lucroDe(x))}<br>${a?variacao(lucroDe(x),lucroDe(a)):""}</td></tr>`).join("")}</table>`;
  }
@@ -1122,12 +1268,17 @@ function admin(){
  }
  if(sub==="veic")h+=`<h2>Desempenho da frota</h2>`+S.fleet.map(f=>V[f.t].modo==="escolta"?`<table><tr class="tot"><td>${V[f.t].n} · ${f.placa}</td><td><span class="escolta">Escolta</span></td></tr><tr><td>Escoltas feitas</td><td>${f.viagens||0}</td></tr><tr><td>Km rodados</td><td>${(f.km||0).toLocaleString("pt-BR")}</td></tr><tr><td>Combustível gasto</td><td>${brl(f.gasto||0)}</td></tr><tr><td>Valor de revenda</td><td>${brl(V[f.t].price*.6)}</td></tr></table><p class="mut">O ganho da escolta entra no faturamento do veículo escoltado.${f.viagens?"":" A contagem começa nas próximas escoltas."}</p>`:`<table><tr class="tot"><td>${V[f.t].n} · ${f.placa}</td><td></td></tr><tr><td>Viagens</td><td>${f.viagens||0}</td></tr><tr><td>Km rodados</td><td>${(f.km||0).toLocaleString("pt-BR")}</td></tr><tr><td>Faturamento</td><td>${brl(f.fat||0)}</td></tr><tr><td>Resultado das viagens</td><td>${val(f.res||0)}</td></tr><tr><td>Valor de revenda</td><td>${brl(V[f.t].price*.6)}</td></tr></table>`).join("");
  if(sub==="extrato")h+=`<h2>Últimos lançamentos</h2>`+(S.log.length?`<table class="ext">${S.log.map(([d,v])=>`<tr><td>${d.replace(/ · ([^ ·]+)$/,' <span style="white-space:nowrap">· $1</span>')}</td><td class="${v<0?"neg":"pos"}">${v>0?"+":""}${brl(v)}</td></tr>`).join("")}</table>`:'<p class="mut">Nenhum lançamento ainda. Despache uma carga para começar.</p>');
- const fin=$("fin"),abas=fin.querySelector(".subs"),dre=fin.querySelector(".rolar"),xa=abas?abas.scrollLeft:0,xd=dre?dre.scrollLeft:null;
+ const fin=$("fin"),abas=fin.querySelector(".subs"),x2=fin.querySelector(".subs2")?.scrollLeft||0,dre=fin.querySelector(".rolar"),xa=abas?abas.scrollLeft:0,xd=dre?dre.scrollLeft:null;
  fin.innerHTML=h;
  const na=fin.querySelector(".subs"),nd=fin.querySelector(".rolar");
  na.scrollLeft=xa;if(nd)nd.scrollLeft=xd??nd.scrollWidth;
- const borda=()=>{na.classList.toggle("mais",na.scrollWidth>na.clientWidth+2);na.classList.toggle("fim",na.scrollLeft+na.clientWidth>=na.scrollWidth-2)};
- borda();na.onscroll=borda;
+ const n2=fin.querySelector(".subs2");if(n2)n2.scrollLeft=x2;
+ for(const n of fin.querySelectorAll(".subs")){
+  // a aba aberta fica sempre inteira na tela
+  const on=n.querySelector("button:not(.sec)");
+  if(on&&n.clientWidth){const e=on.offsetLeft-n.offsetLeft;if(e<n.scrollLeft)n.scrollLeft=e-4;else if(e+on.offsetWidth>n.scrollLeft+n.clientWidth)n.scrollLeft=e+on.offsetWidth-n.clientWidth+4}
+  const borda=()=>{n.classList.toggle("mais",n.scrollWidth>n.clientWidth+2);n.classList.toggle("fim",n.scrollLeft+n.clientWidth>=n.scrollWidth-2)};
+  borda();n.onscroll=borda}
 }
 function render(){
  ajustaEquipe();
@@ -1158,7 +1309,7 @@ function render(){
  }).join("");
  $("fleet").innerHTML=`<div class="chips">${grupos.map(([k,n,fn])=>`<button class="${grupoFrota===k?"":"sec"}" data-a="grupo" data-t="${k}">${n} ${S.fleet.filter(fn).length}</button>`).join("")}</div>`+(cartoes||'<p class="mut">Nenhum veículo neste filtro.</p>');
  cargas();
- const cheia=emTerra()>=vagas(l);
+ const cheia=emTerra()>=vagasFrota();
  const inf=INFRA[loja],dono=inf&&inf.campo&&S[inf.campo];
  const cartaoInfra=loja==="mar"?listaPortos(l):!inf?"":`<div class="card"><div class="g"><b class="t">${inf.n} próprio</b><div class="mut">Nível ${inf.nivel} · necessário para operar ${loja==="mar"?"navios":"aviões"}</div><div class="mut">${dono?(dono==="alugado"?"Alugado · "+brl(inf.aluguel)+" por dia":"Comprado"):"Comprar "+brl(inf.compra)+" ou diária de "+brl(inf.aluguel)}</div></div>${dono==="comprado"?"":`<div class="acoes"><button data-a="infra" data-t="${loja}" data-i="1" ${l<inf.nivel||S.money<inf.compra?"disabled":""}>${l<inf.nivel?"Nível "+inf.nivel:"Comprar"}</button>${dono?"":`<button class="sec" data-a="infra" data-t="${loja}" data-i="0" ${l<inf.nivel||S.money<inf.aluguel?"disabled":""}>Alugar</button>`}</div>`}</div>`;
  $("shop").innerHTML=`<div class="chips">${ERAS.map(([k,n])=>`<button class="${loja===k?"":"sec"}" data-a="era" data-t="${k}">${n}</button>`).join("")}</div>`+cartaoInfra+V.map((v,t)=>[v,t]).filter(([v])=>era(v)===loja).sort((a,b)=>a[0].price-b[0].price).map(([v,t])=>`<div class="card loja"><div class="topov"><div class="ico">${icon(v.ic)}</div><div class="g"><b class="t">${v.n}</b><div class="mut">${v.ano} · ${v.tipo} · nível ${NIVEL[t]}</div><b class="t money">${brl(v.price)}</b></div></div><div class="tags"><span class="tag">${v.modo==="escolta"?"Escolta cargas":v.modo?"Rotas mundiais":v.kg?"Até "+v.kg[1]+" kg":"Frete +"+Math.round((v.bonus-1)*100)+"%"}</span><span class="tag">R$ ${(v.fuel*diesel()/6).toFixed(2).replace(".",",")}/km</span><span class="tag">Desgaste ${v.desg>1.2?"alto":v.desg>.75?"médio":"baixo"}</span><span class="tag">Oficina ${tempo(v.serv)}</span><span class="tag">${v.modo&&v.modo!=="escolta"?"Viagem a Lisboa "+tempo(duracao(t,7300)):"Viagem a BH "+tempo(duracao(t,520))}</span></div><button data-a="buy" data-i="${t}" ${S.money<v.price||level()<NIVEL[t]||(!inf&&cheia)||!temInfra(v.modo)||(v.modo==="mar"&&!portoLivre())?"disabled":""}>${level()<NIVEL[t]?"Nível "+NIVEL[t]:!temInfra(v.modo)?"Falta "+inf.n.toLowerCase():v.modo==="mar"&&!portoLivre()?"Sem vaga no porto":!inf&&cheia?"Frota cheia":S.money<v.price?"Sem saldo":"Comprar"}</button></div>`).join("")
@@ -1177,7 +1328,7 @@ document.addEventListener("click",e=>{
   else{CFG[k]=k==="inicio"?v:+v;if(k==="ordem")ordem=CFG.ordem}
   salvaCfg();aplicaCfg();if(k==="som"||k==="volume")som([660,880]);if(k==="vibrar")vibra(60)}
  if(a==="padrao"){CFG={...CFG_PADRAO};ordem=0;salvaCfg();aplicaCfg();toast("Ajustes restaurados",true)}
- if(a==="copiar"){codigo=$("backup").value=JSON.stringify(S);const falhou=()=>{$("backup").select();toast("Selecione o código e copie",true)};
+ if(a==="copiar"){codigo=$("backup").value=JSON.stringify({...S,meta:M});const falhou=()=>{$("backup").select();toast("Selecione o código e copie",true)};
   setTimeout(()=>{if(navigator.clipboard)navigator.clipboard.writeText(codigo).then(()=>{try{localStorage.setItem("rc_backup",Date.now())}catch(e){}toast("Backup copiado. Cole num lugar seguro.",true);folha()},falhou);else falhou()},0)}
  if(a==="restaurar"){restaura($("backup").value.trim());return}
  if(a==="cor"){cor=i;render();return}
@@ -1191,6 +1342,8 @@ document.addEventListener("click",e=>{
  if(a==="corS")S.cor=i;
  if(a==="renomear"){const n=$("novonome").value.trim();if(n){S.empresa=n;$("novonome").value=n;$("novonome").blur();toast("Nome salvo",true)}}
  if(a==="sub")sub=b.dataset.t;
+ if(a==="sub2")aba2[sub]=b.dataset.t;
+ if(a==="investir"){const t=b.dataset.t,k=b.dataset.k,p=proposta(t,k);if(p&&level()>=p[2]&&p[1]<=excedente()&&(!CFG.confirmar||confirm("Confirmar: investir "+brl(p[1])+" em "+p[0]+"?"))){investe(p[0],p[1]);p[3]();toast(p[0]+(t==="sede"||ITENS[k]?.obra?": obra iniciada":" · investimento feito"))}}
  if(a==="modo"){modo=b.dataset.t;aberta=0}
  if(a==="filtro"){filtro=b.dataset.t;painel=""}
  if(a==="grupo"){grupoFrota=b.dataset.t;render();return}
@@ -1215,8 +1368,8 @@ document.addEventListener("click",e=>{
  if(a==="fix"&&!S.fleet[i].trip)fix(S.fleet[i]);
  if(a==="infra"){const x=INFRA[b.dataset.t],v=i?x.compra:x.aluguel;if(level()>=x.nivel&&S.money>=v&&S[x.campo]!=="comprado"){S.money-=v;lanca((i?"Compra do ":"Aluguel do ")+x.n.toLowerCase(),-v,i?"inv":"sede");S[x.campo]=i?"comprado":"alugado";fill();toast(x.n+(i?" comprado!":" alugado!"))}}
  if(a==="porto"){const k=b.dataset.t,x=PORTOS[k],v=i?x.compra:x.aluguel;if(level()>=INFRA.mar.nivel&&S.money>=v&&portos()[k]!=="comprado"){S.money-=v;lanca((i?"Compra do ":"Aluguel do ")+x.n,-v,i?"inv":"sede");S.portos[k]=i?"comprado":"alugado";fill();toast(x.n+(i?" comprado!":" alugado!"))}}
- if(a==="mudarporto"){const f=S.fleet[i],lista=meusPortos(),n=lista.indexOf(f.porto);if(f&&navio(f)&&!f.trip){const novo=lista.map((_,k)=>lista[(n+1+k)%lista.length]).find(k=>k!==f.porto&&atracados(k)<PORTOS[k].vagas);if(!novo)toast("Os outros portos estão sem vaga");else if(S.contrato&&S.contrato.placa===f.placa)toast("Termine o contrato antes de mudar de porto");else{f.porto=novo;fill();toast("Navio agora no "+PORTOS[novo].n)}}}
- if(a==="buy"&&(V[i].modo!=="mar"||portoLivre())&&S.money>=V[i].price&&level()>=NIVEL[i]&&temInfra(V[i].modo)&&(V[i].modo==="mar"||V[i].modo==="ar"||emTerra()<vagas(level()))){S.money-=V[i].price;lanca("Compra · "+V[i].n,-V[i].price,"inv");S.fleet.push({placa:placa(),t:i,wear:0,trip:null,porto:V[i].modo==="mar"?portoLivre():undefined});fill();toast(V[i].n+" entrou na frota!")}
+ if(a==="mudarporto"){const f=S.fleet[i],lista=meusPortos(),n=lista.indexOf(f.porto);if(f&&navio(f)&&!f.trip){const novo=lista.map((_,k)=>lista[(n+1+k)%lista.length]).find(k=>k!==f.porto&&atracados(k)<vagasPorto(k));if(!novo)toast("Os outros portos estão sem vaga");else if(S.contrato&&S.contrato.placa===f.placa)toast("Termine o contrato antes de mudar de porto");else{f.porto=novo;fill();toast("Navio agora no "+PORTOS[novo].n)}}}
+ if(a==="buy"&&(V[i].modo!=="mar"||portoLivre())&&S.money>=V[i].price&&level()>=NIVEL[i]&&temInfra(V[i].modo)&&(V[i].modo==="mar"||V[i].modo==="ar"||emTerra()<vagasFrota())){S.money-=V[i].price;lanca("Compra · "+V[i].n,-V[i].price,"inv");S.fleet.push({placa:placa(),t:i,wear:0,trip:null,porto:V[i].modo==="mar"?portoLivre():undefined});fill();toast(V[i].n+" entrou na frota!")}
  if(a==="equipe"){tab="fin";sub="eq";scrollTo(0,0)}
  if(a==="contratar"){const k=b.dataset.t,c=EQUIPE[k],m=membro(k);if(level()>=c.nivel&&S.money>=c.adm&&m.q<vagasEq(k)){S.money-=c.adm;lanca("Admissão · "+c.n,-c.adm,"adm");equipe()[k]={...m,q:m.q+1,off:false,usou:true};toast(c.n+" contratado!")}}
  if(a==="pausar"){const m=membro(b.dataset.t);if(m.q){m.off=!m.off;if(!m.off)m.usou=true;toast(EQUIPE[b.dataset.t].n+(m.off?" pausado":" de volta ao trabalho"))}}
