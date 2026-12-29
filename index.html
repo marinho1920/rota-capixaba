@@ -1417,7 +1417,7 @@ render();setInterval(tick,250);
 <script>
 // ===== Conta (e-mail e senha) e save na nuvem. O jogo funciona igual sem conta e sem internet. =====
 // Preencha com os dados do projeto no Firebase (ver NUVEM.md). A chave web é pública; quem protege o save são as regras.
-const NUVEM={apiKey:"",projectId:""};
+const NUVEM={apiKey:"AIzaSyDCVieatbR8-DybA7k8amNpoVixlAR4cyI",projectId:"rotaca-pixaba"};
 const nuvemLigada=()=>!!(NUVEM.apiKey&&NUVEM.projectId);
 const ler=k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}};
 const grava=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
