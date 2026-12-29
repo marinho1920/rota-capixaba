@@ -263,6 +263,18 @@ body.grande #folha>div{max-height:calc(100% / 1.12)}
 .map.full .atalhos{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 .legenda{display:flex;gap:16px;font-size:12px;color:var(--mut);margin:2px 0}.legenda span{display:flex;align-items:center;gap:6px}
 .legenda i{width:24px;border-top:3px solid var(--hi)}.legenda i.ar{border-top-style:dashed}.legenda i.mar{border-top-style:dotted}
+nav{z-index:5}
+.subs{gap:4px;padding:2px 3px 4px}.subs button{padding:9px 6px;font-size:13px}
+.subs.mais{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),#0004);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),#0004)}
+.subs.mais.fim{-webkit-mask-image:linear-gradient(90deg,#0004,#000 28px);mask-image:linear-gradient(90deg,#0004,#000 28px)}
+.rolar{container-type:inline-size;scroll-snap-type:x mandatory;scroll-padding-left:92px;box-shadow:none}
+.dre th{width:92px;min-width:92px;max-width:92px;padding:8px 6px;font-size:11px;z-index:2;box-shadow:4px 0 6px -3px #0009;overflow-wrap:break-word}
+.dre td{width:calc((100cqw - 92px)/2);min-width:calc((100cqw - 92px)/2);padding:8px 5px;font-size:min(11.5px,3.3vw);scroll-snap-align:start}
+table.ext td{padding:8px;font-size:12px;line-height:1.35}
+.card.loja{display:block}.loja .ico{width:44px;height:44px}.loja .topov{align-items:center}.loja .money{white-space:nowrap}
+.loja .tags{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.loja .tags .tag{margin:0;font-size:11.5px}.loja button{width:100%;margin:0}
+.viagem .selo{display:block;width:fit-content;margin-bottom:4px}
+#full{font-size:18px}
 </style>
 </head>
 <body>
@@ -278,7 +290,7 @@ body.grande #folha>div{max-height:calc(100% / 1.12)}
 <section id="s-ofi" hidden><div class="par"><button class="sec" data-a="tab" data-t="fleet">Caminhões</button><button class="" data-a="tab" data-t="ofi">Oficina</button></div><div id="ofi"></div></section>
 <section id="s-home" hidden><div id="home"></div></section>
 <section id="s-jobs"><div id="jobs"></div></section>
-<section id="s-map" hidden><h2>Mapa</h2><div class="map" id="mapbox"><div class="tela"><svg id="map" viewBox="0 0 360 400" role="img" aria-label="Mapa interativo"><g id="tiles"></g><g id="over"></g><g id="frota"></g></svg><div class="ctrl"><button data-a="zoom" data-i="1" aria-label="Aproximar">+</button><button data-a="zoom" data-i="-1" aria-label="Afastar">−</button><button data-a="full" id="full">Tela cheia</button></div><div class="cred" id="cred" hidden>© <a href="https://www.openstreetmap.org/copyright" target="_blank">colaboradores do OpenStreetMap</a></div></div><div class="atalhos"><button data-a="ver" data-t="sede">Sede</button><button data-a="ver" data-t="auto">Frota</button><button data-a="ver" data-t="br">Brasil</button><button data-a="ver" data-t="mundo">Mundo</button></div></div><div class="legenda"><span><i></i>Estrada</span><span><i class="ar"></i>Avião</span><span><i class="mar"></i>Navio</span></div><p class="mut">Toque num veículo para ver o destino, ou num grupo (ex.: 5×) para aproximar.</p><div id="track"></div></section>
+<section id="s-map" hidden><h2>Mapa</h2><div class="map" id="mapbox"><div class="tela"><svg id="map" viewBox="0 0 360 400" role="img" aria-label="Mapa interativo"><g id="tiles"></g><g id="over"></g><g id="frota"></g></svg><div class="ctrl"><button data-a="zoom" data-i="1" aria-label="Aproximar">+</button><button data-a="zoom" data-i="-1" aria-label="Afastar">−</button><button data-a="full" id="full" aria-label="Tela cheia">⛶</button></div><div class="cred" id="cred" hidden>© <a href="https://www.openstreetmap.org/copyright" target="_blank">colaboradores do OpenStreetMap</a></div></div><div class="atalhos"><button data-a="ver" data-t="sede">Sede</button><button data-a="ver" data-t="auto">Frota</button><button data-a="ver" data-t="br">Brasil</button><button data-a="ver" data-t="mundo">Mundo</button></div></div><div class="legenda"><span><i></i>Estrada</span><span><i class="ar"></i>Avião</span><span><i class="mar"></i>Navio</span></div><p class="mut">Toque num veículo para ver o destino, ou num grupo (ex.: 5×) para aproximar.</p><div id="track"></div></section>
 <section id="s-fleet" hidden><div class="par"><button class="" data-a="tab" data-t="fleet">Caminhões</button><button class="sec" data-a="tab" data-t="ofi">Oficina</button></div><button class="wide" data-a="tab" data-t="shop">Comprar veículos</button><div id="fleet"></div></section>
 <section id="s-shop" hidden><h2>Aquisição de veículos</h2><div id="shop"></div></section>
 </main>
@@ -375,6 +387,12 @@ const membro=k=>equipe()[k]||{q:0};
 const ativo=k=>{const m=membro(k);return m.off?0:m.q};
 const naEstrada=()=>S.fleet.filter(f=>!V[f.t].modo||V[f.t].modo==="escolta").length;
 const vagasEq=k=>EQUIPE[k].max??naEstrada();
+// vender veículo de estrada reduz as vagas: o excedente sai do quadro, sem rescisão
+function ajustaEquipe(){
+ for(const k in EQUIPE){const m=equipe()[k],max=vagasEq(k);if(!m||m.q<=max)continue;
+  const fora=m.q-max;m.q=max;if(!m.q)delete S.eq[k];
+  toast(EQUIPE[k].n+": "+fora+(fora>1?" saíram":" saiu")+" do quadro por falta de veículo")}
+}
 const fracMot=f=>V[f.t].modo&&V[f.t].modo!=="escolta"?0:Math.min(1,ativo("mot")/Math.max(1,naEstrada()));
 const imposto=()=>ativo("cont")?.06:IMPOSTO;
 // internacional por terra: frete triplo, diesel +60%, pedágio em dobro e taxa de fronteira
@@ -572,7 +590,7 @@ function tick(){
  for(const f of S.fleet){
   if(f.trip&&Date.now()>=f.trip.end){
    const lv=level();
-   if(f.trip.apoio){S.money+=f.trip.net;lanca("Combustível · "+f.placa,f.trip.net,"comb");desgasta(f,f.trip.km,0);f.trip=null;changed=true;continue}
+   if(f.trip.apoio){S.money+=f.trip.net;lanca("Combustível · "+f.placa,f.trip.net,"comb");desgasta(f,f.trip.km,0);f.viagens=(f.viagens||0)+1;f.km=(f.km||0)+f.trip.km*2;f.gasto=(f.gasto||0)-f.trip.net;f.trip=null;changed=true;continue}
    const ev=f.trip.ev||{c:0,w:0},ganho=f.trip.net-ev.c;S.money+=ganho;const bruto=f.trip.pay||f.trip.net,imp=f.trip.imp??Math.round(bruto*imposto()),ped=taxasDe(f.trip),op=f.trip.op||{},estrutura=Object.values(op).reduce((t,v)=>t+v,0);S.money-=imp+ped+estrutura;
    for(const [k,n] of [["manut","Manutenção preventiva"],["sal","Tripulação e diárias"],["seg","Seguro da carga"],["adm","Administração da viagem"],["ocorr","Perdas e avarias"]])if(op[k])lanca(n+" · "+f.placa,-op[k],k);
    lanca("Frete · "+f.trip.city,bruto,"bruto");lanca("Combustível · "+f.placa,f.trip.net-bruto,"comb");lanca("Pedágio · "+f.placa,-ped,"ped");lanca("Impostos sobre o frete",-imp,"imp");if(ev.c)lanca(ev.n+" · "+f.placa,-ev.c,"ocorr");
@@ -779,7 +797,9 @@ function drawMap(){
   vx=p[0]-vw/2;vy=p[1]-vw/R/2;
  }else if(view){vw=view.w;vx=view.cx-vw/2;vy=view.cy-vw/R/2}
  else{const [bx,by,bw]=box([HUB,...(go.length?go.flatMap(f=>rota(f.trip)):open.flatMap(c=>route(c[0])))],6);
-  vw=Math.max(bw,bw/.9*R);vx=bx+bw/2-vw/2;vy=by+bw/.9/2-vw/R/2}
+  // sobra uma faixa à direita para os botões não cobrirem veículos
+  const livre=1-52/($("map").clientWidth||360);
+  vw=Math.max(bw,bw/.9*R)/livre;vx=bx+bw/2-vw*livre/2;vy=by+bw/.9/2-vw/R/2}
  cam={x:vx,y:vy,w:vw};
  const z=vw/360,d=a=>"M"+a.map(p=>p[0].toFixed(3)+" "+p[1].toFixed(3)).join("L");
  const path=(a,c,w,extra="")=>`<path d="${d(a)}" fill="none" stroke="${c}" stroke-width="${w*z}" stroke-linejoin="round" stroke-linecap="round" ${extra}/>`;
@@ -802,7 +822,7 @@ function drawMap(){
   const traco=longe?`stroke-dasharray="${(m==="mar"?[1,8]:[11,7]).map(v=>v*z).join(" ")}"`:"";
   h+=path(r,ativo?"#111":"#fff",longe?6:8,longe?`opacity=".55"`:"")+path(r,ativo?cor:"#888",longe?3.5:4.5,traco)}
  for(const k of meusPortos()){const p=P(...PORTOS[k].pos);h+=`<circle cx="${p[0]}" cy="${p[1]}" r="${6*z}" fill="#2f6fe4" stroke="#fff" stroke-width="${2*z}"/>`+(vw<600?txt([p[0],p[1]-10*z],PORTOS[k].n.replace(/^Porto d[eo] /,"⚓ "),"#111",11):"")}
- h+=`<circle cx="${HUB[0]}" cy="${HUB[1]}" r="${9*z}" fill="${CORES[S.cor][0]}" stroke="#111" stroke-width="${3*z}"/>`+txt([HUB[0],HUB[1]+22*z],S.sede.split("/")[0],"#111",13);
+ h+=`<circle cx="${HUB[0]}" cy="${HUB[1]}" r="${9*z}" fill="${CORES[S.cor][0]}" stroke="#111" stroke-width="${3*z}"/>`;
  for(const f of go){const r=rota(f.trip),p=r[r.length-1],q=(f===marcado?7:4)*z;h+=`<rect x="${p[0]-q}" y="${p[1]-q}" width="${2*q}" height="${2*q}" fill="#111" stroke="#fff" stroke-width="${2*z}"/>`}
  // agrupa veículos que ficariam encavalados; o marcado fica sempre sozinho
  marcas=[];
@@ -820,6 +840,14 @@ function drawMap(){
   if(g.so){const t=f.placa+" → "+f.trip.city.split("/")[0]+" · "+left(f),meia=(t.length*7.5+18)*z/2;
    m+=bolha([Math.min(vx+vw-meia,Math.max(vx+meia,p[0])),Math.max(vy+40*z,p[1]-8*z)],t,"#111","#fff")}
  }
+ // o nome da sede desce (ou sobe) até não cobrir marcadores nem os botões
+ {const nome=S.sede.split("/")[0],px=vw/($("map").clientWidth||360),meia=nome.length*4*z,alt=13*z;
+  const livre=y=>marcas.every(g=>{const r=(g.so||g.ids.length>1?20:16)*z,dx=Math.max(0,Math.abs(g.p[0]-HUB[0])-meia),dy=Math.max(0,y-alt-g.p[1],g.p[1]-y-3*z);return Math.hypot(dx,dy)>r});
+  let y=HUB[1]+24*z;
+  for(let k=0;k<24&&!livre(y);k++)y=HUB[1]+(k%2?-1:1)*(24+8*Math.ceil((k+1)/2))*z;
+  let x=HUB[0];const lim=vx+vw-56*px-meia;
+  if(y-alt<vy+150*px&&x>lim&&x-meia<vx+vw)x=lim;
+  m+=txt([x,y],nome,"#111",13).replace("<text ",'<text id="rsede" ')}
  // só mexe na tela quando algo muda: as estradas ficam paradas, os veículos andam
  const caixa=`${vx} ${vy} ${vw} ${vw/R}`;
  if(caixa!==feito.caixa)$("map").setAttribute("viewBox",feito.caixa=caixa);
@@ -1001,7 +1029,7 @@ function folha(){
  <li>Aceite uma carga, espere o caminhão ir e voltar e receba o frete.</li>
  <li>Internacional por terra exige caminhão de 2015 ou mais novo. Paga o triplo do nacional na mesma distância, com mais despesas.</li>
  <li>Em Empresa → Equipe você contrata, pausa e demite. O salário é cobrado no fim do mês de quem trabalhou nele.</li>
- <li>Cada frete paga ${Math.round(imposto()*100)}% de imposto, mais pedágio e combustível.</li>
+ <li>Cada frete paga ${Math.round(imposto()*100)}% de imposto, mais pedágio e combustível. Empresas maiores pagam imposto extra e outros custos por viagem.</li>
  <li>O mês fecha a cada 8 entregas por caminhão. Aí são cobrados os custos fixos.</li>
  <li>O preço do diesel muda a cada mês e altera o custo das viagens.</li>
  <li>Entregas dão XP. Subir de nível libera caminhões e vagas.</li>
@@ -1021,7 +1049,7 @@ function oficina(){
    const urgente=terrestres.filter(f=>saude(f,k)<40).reduce((t,f)=>t+qtd(f),0),minimo=Math.max(urgente,...terrestres.map(qtd)),falta=Math.max(0,minimo-tem);
    const selo=!tem?'<span class="saude ruim">Esgotado</span>':falta?'<span class="saude media">Crítico</span>':"";
    const bt=(n,nome,c="sec")=>`<button class="${c}" data-a="peca" data-t="${k}" data-i="${n}" ${S.money<un*n?"disabled":""}>${nome}<small>${S.money<un*n?"Sem saldo · ":""}${brl(un*n)}</small></button>`;
-   return `<div class="card peca"><div class="topov"><div class="g"><b class="t">${p[1]}</b><div class="mut">${tem} em estoque · ${brl(un)} cada</div></div>${selo}</div><div class="mut">Revisão de toda a frota: ${revisao} un.${urgente?" · urgente agora: "+urgente+" un.":""}</div><div class="botoesv">${bt(1,"+1")}${bt(5,"+5")}${falta?bt(falta,"Repor +"+falta,""):""}</div></div>`;
+   return `<div class="card peca"><div class="topov"><div class="g"><b class="t">${p[1]}</b><div class="mut">${tem} em estoque · ${brl(un)} cada</div></div>${selo}</div><div class="mut">Mínimo recomendado: ${minimo} un. (${urgente>Math.max(...terrestres.map(qtd))?"veículos urgentes, abaixo de 40%":"basta para o veículo que mais gasta peça"}). Frota inteira: ${revisao} un.</div><div class="botoesv">${bt(1,"+1")}${bt(5,"+5")}${falta?bt(falta,"Até o mínimo +"+falta,""):""}</div></div>`;
   }).join("");
  }
  // parados que precisam de serviço primeiro, depois em serviço, em viagem e em dia
@@ -1071,14 +1099,17 @@ function admin(){
   const rl=x=>x.bruto-x.imp,lb=x=>rl(x)-x.comb-x.ped-x.manut-x.ocorr;
   h+=`<h2>Demonstração do resultado</h2>${todos.length>1?'<p class="mut">⇆ Deslize a tabela para ver os outros meses.</p>':""}<div class="rolar"><table class="dre"><tr class="tot"><th></th>${todos.map(x=>`<td>Mês ${x.n}${x===m?"<br><small class=\"mut\">parcial</small>":""}</td>`).join("")}</tr>${linha("bruto")}${linha("imp")}${tot("Receita líquida",rl)}${["comb","ped","manut","ocorr"].map(linha).join("")}${tot("Lucro operacional",lb)}${["sal","sede","seg","adm"].map(linha).join("")}${tot("Lucro líquido",lucroDe)}</table></div><p class="mut">▲▼ compara com o mês anterior. Compra e venda de veículos não entram no resultado; veja "Do lucro ao caixa" no Resumo.</p>`;
  }
- if(sub==="veic")h+=`<h2>Desempenho da frota</h2>`+S.fleet.map(f=>`<table><tr class="tot"><td>${V[f.t].n} · ${f.placa}</td><td></td></tr><tr><td>Viagens</td><td>${f.viagens||0}</td></tr><tr><td>Km rodados</td><td>${(f.km||0).toLocaleString("pt-BR")}</td></tr><tr><td>Faturamento</td><td>${brl(f.fat||0)}</td></tr><tr><td>Resultado das viagens</td><td>${val(f.res||0)}</td></tr><tr><td>Valor de revenda</td><td>${brl(V[f.t].price*.6)}</td></tr></table>`).join("");
- if(sub==="extrato")h+=`<h2>Últimos lançamentos</h2>`+(S.log.length?`<table>${S.log.map(([d,v])=>`<tr><td>${d}</td><td class="${v<0?"neg":"pos"}">${v>0?"+":""}${brl(v)}</td></tr>`).join("")}</table>`:'<p class="mut">Nenhum lançamento ainda. Despache uma carga para começar.</p>');
+ if(sub==="veic")h+=`<h2>Desempenho da frota</h2>`+S.fleet.map(f=>V[f.t].modo==="escolta"?`<table><tr class="tot"><td>${V[f.t].n} · ${f.placa}</td><td><span class="escolta">Escolta</span></td></tr><tr><td>Escoltas feitas</td><td>${f.viagens||0}</td></tr><tr><td>Km rodados</td><td>${(f.km||0).toLocaleString("pt-BR")}</td></tr><tr><td>Combustível gasto</td><td>${brl(f.gasto||0)}</td></tr><tr><td>Valor de revenda</td><td>${brl(V[f.t].price*.6)}</td></tr></table><p class="mut">O ganho da escolta entra no faturamento do veículo escoltado.${f.viagens?"":" A contagem começa nas próximas escoltas."}</p>`:`<table><tr class="tot"><td>${V[f.t].n} · ${f.placa}</td><td></td></tr><tr><td>Viagens</td><td>${f.viagens||0}</td></tr><tr><td>Km rodados</td><td>${(f.km||0).toLocaleString("pt-BR")}</td></tr><tr><td>Faturamento</td><td>${brl(f.fat||0)}</td></tr><tr><td>Resultado das viagens</td><td>${val(f.res||0)}</td></tr><tr><td>Valor de revenda</td><td>${brl(V[f.t].price*.6)}</td></tr></table>`).join("");
+ if(sub==="extrato")h+=`<h2>Últimos lançamentos</h2>`+(S.log.length?`<table class="ext">${S.log.map(([d,v])=>`<tr><td>${d.replace(/ · ([^ ·]+)$/,' <span style="white-space:nowrap">· $1</span>')}</td><td class="${v<0?"neg":"pos"}">${v>0?"+":""}${brl(v)}</td></tr>`).join("")}</table>`:'<p class="mut">Nenhum lançamento ainda. Despache uma carga para começar.</p>');
  const fin=$("fin"),abas=fin.querySelector(".subs"),dre=fin.querySelector(".rolar"),xa=abas?abas.scrollLeft:0,xd=dre?dre.scrollLeft:null;
  fin.innerHTML=h;
  const na=fin.querySelector(".subs"),nd=fin.querySelector(".rolar");
  na.scrollLeft=xa;if(nd)nd.scrollLeft=xd??nd.scrollWidth;
+ const borda=()=>{na.classList.toggle("mais",na.scrollWidth>na.clientWidth+2);na.classList.toggle("fim",na.scrollLeft+na.clientWidth>=na.scrollWidth-2)};
+ borda();na.onscroll=borda;
 }
 function render(){
+ ajustaEquipe();
  const novo=!S.empresa||!S.sede,cc=CORES[novo?cor:S.cor];
  document.documentElement.style.setProperty("--hi",cc[0]);document.documentElement.style.setProperty("--hi2",cc[1]);
  $("abrir").hidden=!novo;document.body.classList.toggle("novo",novo);
@@ -1109,7 +1140,7 @@ function render(){
  const cheia=emTerra()>=vagas(l);
  const inf=INFRA[loja],dono=inf&&inf.campo&&S[inf.campo];
  const cartaoInfra=loja==="mar"?listaPortos(l):!inf?"":`<div class="card"><div class="g"><b class="t">${inf.n} próprio</b><div class="mut">Nível ${inf.nivel} · necessário para operar ${loja==="mar"?"navios":"aviões"}</div><div class="mut">${dono?(dono==="alugado"?"Alugado · "+brl(inf.aluguel)+" por dia":"Comprado"):"Comprar "+brl(inf.compra)+" ou diária de "+brl(inf.aluguel)}</div></div>${dono==="comprado"?"":`<div class="acoes"><button data-a="infra" data-t="${loja}" data-i="1" ${l<inf.nivel||S.money<inf.compra?"disabled":""}>${l<inf.nivel?"Nível "+inf.nivel:"Comprar"}</button>${dono?"":`<button class="sec" data-a="infra" data-t="${loja}" data-i="0" ${l<inf.nivel||S.money<inf.aluguel?"disabled":""}>Alugar</button>`}</div>`}</div>`;
- $("shop").innerHTML=`<div class="chips">${ERAS.map(([k,n])=>`<button class="${loja===k?"":"sec"}" data-a="era" data-t="${k}">${n}</button>`).join("")}</div>`+cartaoInfra+V.map((v,t)=>[v,t]).filter(([v])=>era(v)===loja).sort((a,b)=>a[0].price-b[0].price).map(([v,t])=>`<div class="card"><div class="ico">${icon(v.ic)}</div><div class="g"><b class="t">${v.n}</b><div class="mut">${v.ano} · ${v.tipo} · nível ${NIVEL[t]}</div><div><span class="tag">${v.modo==="escolta"?"Escolta cargas":v.modo?"Rotas mundiais":v.kg?"Até "+v.kg[1]+" kg":"Frete +"+Math.round((v.bonus-1)*100)+"%"}</span><span class="tag">${(v.fuel*diesel()/6).toFixed(2).replace(".",",")} R$/km</span><span class="tag">Desgaste ${v.desg>1.2?"alto":v.desg>.75?"médio":"baixo"}</span><span class="tag">Oficina ${tempo(v.serv)}</span><span class="tag">${v.modo&&v.modo!=="escolta"?"Viagem a Lisboa "+tempo(duracao(t,7300)):"Viagem a BH "+tempo(duracao(t,520))}</span></div><b class="t money">${brl(v.price)}</b></div><button data-a="buy" data-i="${t}" ${S.money<v.price||level()<NIVEL[t]||(!inf&&cheia)||!temInfra(v.modo)||(v.modo==="mar"&&!portoLivre())?"disabled":""}>${level()<NIVEL[t]?"Nível "+NIVEL[t]:!temInfra(v.modo)?"Falta "+inf.n.toLowerCase():v.modo==="mar"&&!portoLivre()?"Sem vaga no porto":!inf&&cheia?"Frota cheia":S.money<v.price?"Sem saldo":"Comprar"}</button></div>`).join("")
+ $("shop").innerHTML=`<div class="chips">${ERAS.map(([k,n])=>`<button class="${loja===k?"":"sec"}" data-a="era" data-t="${k}">${n}</button>`).join("")}</div>`+cartaoInfra+V.map((v,t)=>[v,t]).filter(([v])=>era(v)===loja).sort((a,b)=>a[0].price-b[0].price).map(([v,t])=>`<div class="card loja"><div class="topov"><div class="ico">${icon(v.ic)}</div><div class="g"><b class="t">${v.n}</b><div class="mut">${v.ano} · ${v.tipo} · nível ${NIVEL[t]}</div><b class="t money">${brl(v.price)}</b></div></div><div class="tags"><span class="tag">${v.modo==="escolta"?"Escolta cargas":v.modo?"Rotas mundiais":v.kg?"Até "+v.kg[1]+" kg":"Frete +"+Math.round((v.bonus-1)*100)+"%"}</span><span class="tag">R$ ${(v.fuel*diesel()/6).toFixed(2).replace(".",",")}/km</span><span class="tag">Desgaste ${v.desg>1.2?"alto":v.desg>.75?"médio":"baixo"}</span><span class="tag">Oficina ${tempo(v.serv)}</span><span class="tag">${v.modo&&v.modo!=="escolta"?"Viagem a Lisboa "+tempo(duracao(t,7300)):"Viagem a BH "+tempo(duracao(t,520))}</span></div><button data-a="buy" data-i="${t}" ${S.money<v.price||level()<NIVEL[t]||(!inf&&cheia)||!temInfra(v.modo)||(v.modo==="mar"&&!portoLivre())?"disabled":""}>${level()<NIVEL[t]?"Nível "+NIVEL[t]:!temInfra(v.modo)?"Falta "+inf.n.toLowerCase():v.modo==="mar"&&!portoLivre()?"Sem vaga no porto":!inf&&cheia?"Frota cheia":S.money<v.price?"Sem saldo":"Comprar"}</button></div>`).join("")
   +(inf?"":`<div class="card"><div class="g"><b class="t">Gerente e funcionários</b><div class="mut">Contrate e gerencie em Equipe</div></div><button data-a="equipe">Abrir</button></div>`);
   admin();oficina();resumo();
  track();bars();folha();
@@ -1156,7 +1187,7 @@ document.addEventListener("click",e=>{
  if(a==="follow"){follow=follow===i?null:i;view=null;if(tab!=="map"){tab="map";follow=i}}
  if(a==="zoom"&&cam){zoom(i>0?.5:2);return}
  if(a==="ver"){ver(b.dataset.t);render();return}
- if(a==="full"){const c=$("mapbox").classList.toggle("full");$("full").textContent=c?"Fechar":"Tela cheia";drawMap();return}
+ if(a==="full"){const c=$("mapbox").classList.toggle("full");$("full").textContent=c?"✕":"⛶";$("full").setAttribute("aria-label",c?"Sair da tela cheia":"Tela cheia");drawMap();return}
  if(a==="send"){retorno([440,660],40);send(i,+b.dataset.j);filtro="mim";scrollTo(0,0);const n=S.fleet.filter(f=>carrega(f)&&livre(f)).length;if(S.fleet[i].trip&&n)toast(n===1?"Ainda há 1 veículo livre":"Ainda há "+n+" veículos livres")}
  if(a==="fix"&&!S.fleet[i].trip)fix(S.fleet[i]);
  if(a==="infra"){const x=INFRA[b.dataset.t],v=i?x.compra:x.aluguel;if(level()>=x.nivel&&S.money>=v&&S[x.campo]!=="comprado"){S.money-=v;lanca((i?"Compra do ":"Aluguel do ")+x.n.toLowerCase(),-v,i?"inv":"sede");S[x.campo]=i?"comprado":"alugado";fill();toast(x.n+(i?" comprado!":" alugado!"))}}
