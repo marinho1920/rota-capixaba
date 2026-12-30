@@ -304,6 +304,10 @@ table.ext td{padding:8px;font-size:12px;line-height:1.35}
 .ficha{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}.ficha small,.ficha span{display:block;color:var(--mut);font-size:12.5px}
 .aviso{border:1px solid #ffc62e66;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px;color:#ffd873}.aviso .dupla{display:flex;gap:6px;margin-top:6px}.aviso .dupla button{flex:1;margin:0;padding:7px}
 .quebra{overflow-wrap:anywhere;min-width:0}.estado{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 10px;white-space:nowrap}.estado.ok{color:var(--ok);border-color:var(--ok)}
+.conversa{display:flex;flex-direction:column;gap:6px;height:34vh;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:8px;margin:8px 0}
+.msg{max-width:85%;border:1px solid var(--line);border-radius:12px;padding:6px 10px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card2);align-self:flex-start}
+.msg.minha{align-self:flex-end;border-color:var(--hi)}
+.msg small{display:block;color:var(--mut);font-size:11px;text-align:right}
 </style>
 </head>
 <body>
@@ -1026,6 +1030,7 @@ function ajustes(){
   <div class="campo"><span>Cor da empresa</span><div class="cores">${CORES.map((c,i)=>`<button data-a="corS" data-i="${i}" style="--c:${c[0]}" aria-label="Cor ${["amarela","azul","verde","laranja"][i]}" aria-pressed="${S.cor===i}">${S.cor===i?"✓":""}</button>`).join("")}</div>
   <div class="previa" aria-hidden="true"><span class="anel">${level()}</span><span class="faixav"><b>${esc(S.empresa)}</b><small>Sua frota e sede</small></span><span class="pino"></span></div></div>`)
  +grupo("Seus dados",`${contaBloco()}<div class="mut">Você também pode guardar um código de backup, sem conta.</div><div class="mut">Último backup: <b>${quando||"nenhum ainda"}</b></div><textarea id="backup" placeholder="Para restaurar, cole aqui o código salvo" aria-label="Código de backup">${codigo}</textarea><button class="wide" data-a="copiar">Copiar backup</button><button class="sec wide" data-a="restaurar">Restaurar backup</button>`)
+ +grupo("Suporte",`<div class="mut">Problemas com a conta ou o save? Fale com a gente.</div><button class="sec wide" data-au="suporte">Falar com o suporte</button>`)
  +grupo("Zona de perigo",confirmar?`<div class="perigo"><b>Apagar a empresa ${esc(S.empresa)}?</b><p>Frota, dinheiro e progresso serão perdidos. A Sede (nível ${M.hq}) é mantida.${AuthService.getCurrentUser()?" Com a conta aberta, o save da nuvem também será substituído pela empresa nova.":""}${quando?"":" Você ainda não fez nenhum backup."}</p><button class="wide sec" data-a="cancelareset">Cancelar</button><button class="wide risco cheio" data-a="reset">Sim, apagar tudo</button></div>`:`<button class="wide risco" data-a="reset">Encerrar empresa e recomeçar</button>`)
  +grupo("Sobre",`<div class="opc"><span>Versão</span><span class="mut">${VERSAO==="web"?"Web":VERSAO}</span></div><button class="sec wide" data-a="folha" data-t="ajuda">Como jogar</button><button class="sec wide" data-a="padrao">Restaurar ajustes padrão</button>`);
 }
@@ -1512,6 +1517,9 @@ async function sincronizar(manual){
  sincronizando=true;atualizaConta();
  try{
   if(!u.verificado&&manual)await AuthService.reload();
+  await consultaSuporte();
+  if(bloqueio){estadoNuvem="";if(manual)toast("Conta bloqueada: o save na nuvem está parado.",true);return}
+  if(conflito)return;
   const doc=await NuvemSave.ler(),local=S.empresa?dadosLocais():null,s=ler("rc_sync"),meu=s&&s.uid===u.uid?s:null;
   if(!doc){if(local)marca(await NuvemSave.gravar(local,null),local)}
   else if(!local){if(!meu)aplicaNuvem(doc)}
@@ -1536,6 +1544,127 @@ async function resolveConflito(usarNuvem){
  }catch(e){if(e.estado==="FAILED_PRECONDITION"){conflito=null;fechaConta();sincronizar(true)}else mensagem(e.message)}
  atualizaConta();
 }
+
+// ----- suporte: presença, bloqueio, pedidos do administrador e tickets (ver ADMIN.md) -----
+const BANCO=()=>"projects/"+NUVEM.projectId+"/databases/(default)/documents";
+const API=()=>"https://firestore.googleapis.com/v1/"+BANCO();
+const cab=async()=>({Authorization:"Bearer "+await AuthService.token(),"Content-Type":"application/json"});
+const tipado=v=>typeof v==="boolean"?{booleanValue:v}:Number.isInteger(v)?{integerValue:String(v)}:{stringValue:String(v)};
+const simples=d=>{const o={id:d.name.split("/").pop()};for(const [k,v] of Object.entries(d.fields||{}))o[k]="timestampValue" in v?Date.parse(v.timestampValue):"integerValue" in v?+v.integerValue:v.stringValue??v.booleanValue??null;return o};
+async function lerDoc(c){try{return simples(await pede(API()+"/"+c,{headers:await cab()}))}catch(e){if(e.status===404)return null;throw e}}
+const escrita=(c,dados,agora,parcial)=>({update:{name:BANCO()+"/"+c,fields:Object.fromEntries(Object.entries(dados).map(([k,v])=>[k,tipado(v)]))},...(parcial?{updateMask:{fieldPaths:Object.keys(dados)}}:{}),...(agora?{updateTransforms:agora.map(fieldPath=>({fieldPath,setToServerValue:"REQUEST_TIME"}))}:{})});
+const commit=async writes=>pede(API()+":commit",{method:"POST",headers:await cab(),body:JSON.stringify({writes})});
+const novoId=()=>Array.from(crypto.getRandomValues(new Uint8Array(15)),b=>(b%36).toString(36)).join("");
+
+// o painel só recebe o e-mail mascarado; o completo fica à parte, para o link de nova senha
+let ultimoSinal=0,contatoDe="";
+async function presenca(){
+ const u=AuthService.getCurrentUser();
+ if(!u||document.hidden||navigator.onLine===false||Date.now()-ultimoSinal<110000)return;
+ ultimoSinal=Date.now();
+ const [nome,dominio]=u.email.split("@");
+ await commit([escrita("players/"+u.uid,{empresa:(S.empresa||"").slice(0,40),emailMascarado:nome[0]+"***@"+dominio,versao:String(VERSAO),verificado:!!u.verificado,relogio:Date.now()},["lastSeenAt"])]);
+ if(contatoDe!==u.uid){await commit([escrita("contatos/"+u.uid,{email:u.email})]);contatoDe=u.uid}
+}
+let bloqueio=null;
+const bloqueioAtivo=b=>!!b&&(b.tipo==="banido"||(b.tipo==="suspenso"&&b.ate>Date.now()));
+// falhas aqui não podem atrapalhar o save (ex.: regras antigas ainda publicadas)
+async function consultaSuporte(){
+ const u=AuthService.getCurrentUser();
+ try{await presenca()}catch(e){}
+ try{const b=await lerDoc("bloqueios/"+u.uid);bloqueio=bloqueioAtivo(b)?b:null}catch(e){}
+ try{
+  const c=await lerDoc("comandos/"+u.uid);if(!c)return;
+  const g=ler("rc_cmd"),feito=g&&g.uid===u.uid?g:{uid:u.uid,resync:0,verificar:0};
+  if((c.verificar||0)>feito.verificar){if(!u.verificado){await AuthService.resendVerificationEmail();toast("O suporte reenviou o e-mail de confirmação",true)}grava("rc_cmd",Object.assign(feito,{verificar:c.verificar}))}
+  if((c.resync||0)>feito.resync&&!bloqueio){
+   const doc=await NuvemSave.ler();
+   if(doc&&S.empresa&&resumoTxt(doc.dados)!==resumoTxt(dadosLocais())){conflito=doc;telaConta("conflito");toast("O suporte pediu para recarregar seu save. Escolha qual vale.",true)}
+   else if(doc&&!S.empresa)aplicaNuvem(doc);
+   grava("rc_cmd",Object.assign(feito,{resync:c.resync}));
+  }
+ }catch(e){}
+}
+const textoBloqueio=()=>bloqueio?`<div class="aviso"><b>Conta ${bloqueio.tipo==="banido"?"banida":"suspensa até "+new Date(bloqueio.ate).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}.</b><br>Motivo: ${esc(bloqueio.motivo)}<br>O save na nuvem está parado. Se achar que é um engano, fale com o suporte.</div>`:"";
+
+let chat=null,relogioChat=null;
+const paraChat=()=>{clearInterval(relogioChat);relogioChat=null;chat=null};
+async function meusTickets(){
+ const corpo={structuredQuery:{from:[{collectionId:"tickets"}],where:{fieldFilter:{field:{fieldPath:"uid"},op:"EQUAL",value:{stringValue:AuthService.getCurrentUser().uid}}},limit:30}};
+ const r=await pede(API()+":runQuery",{method:"POST",headers:await cab(),body:JSON.stringify(corpo)});
+ return r.filter(x=>x.document).map(x=>simples(x.document)).sort((a,b)=>b.criadoEm-a.criadoEm);
+}
+const SITUACAO={aberto:"Aberto",andamento:"Em andamento",encerrado:"Encerrado"};
+function folhaSup(titulo,corpo){
+ const el=$("auth");el.hidden=false;vista="suporte";document.body.classList.add("travado");
+ el.innerHTML=`<div class="folhaa"><div class="cab"><h3>${titulo}</h3><button type="button" class="sec" data-au="fechar">Fechar</button></div>${corpo}<div class="erro" id="e-geral" role="alert"></div></div>`;
+ ajustaAltura();
+}
+async function telaSuporte(){
+ paraChat();
+ if(!AuthService.getCurrentUser()){telaConta("entrar");mensagem("Entre na sua conta para falar com o suporte.");return}
+ folhaSup("Suporte",'<p class="mut">Carregando…</p>');
+ try{
+  const l=await meusTickets();if(vista!=="suporte")return;
+  const aberto=l.some(t=>t.status!=="encerrado");
+  folhaSup("Suporte",textoBloqueio()
+   +l.map(t=>`<button type="button" class="sec wide" data-au="ticket" data-id="${esc(t.id)}">${esc(t.assunto)} · ${SITUACAO[t.status]||""}</button>`).join("")
+   +(aberto?"":`<label for="sp-assunto">Novo atendimento</label><div class="campoa"><input id="sp-assunto" maxlength="80" placeholder="Sobre o que é?"></div><button type="button" class="wide" data-au="novoticket">Abrir ticket</button>`)
+   +`<p class="mut">Nunca envie sua senha. O atendimento não precisa dela.</p>`);
+ }catch(e){folhaSup("Suporte",textoBloqueio());mensagem(e.status===403?"O suporte ainda não foi ativado.":e.message)}
+}
+async function abreTicket(){
+ const assunto=$("sp-assunto").value.trim();if(!assunto){mensagem("Escreva o assunto.");return}
+ const id=novoId(),u=AuthService.getCurrentUser();
+ await commit([escrita("tickets/"+id,{uid:u.uid,empresa:(S.empresa||"").slice(0,40),assunto,status:"aberto"},["criadoEm","atualizadoEm"])]);
+ telaTicket(id);
+}
+async function telaTicket(id){
+ paraChat();
+ folhaSup("Atendimento",`<div class="mut" id="sp-estado"></div><div class="conversa" id="sp-conversa" aria-live="polite"></div><div id="sp-envio" hidden><div class="campoa"><input id="sp-texto" maxlength="1000" placeholder="Escreva sua mensagem" aria-label="Mensagem" autocomplete="off"></div><button type="button" class="wide" data-au="enviamsg">Enviar</button></div><button type="button" class="link" data-au="suporte">Voltar</button>`);
+ chat={id,versao:null,msgs:[],digitou:0};
+ await atualizaTicket();
+ if(chat&&chat.id===id)relogioChat=setInterval(atualizaTicket,5000);
+}
+async function atualizaTicket(){
+ const c=chat;if(!c||document.hidden||!$("sp-conversa"))return;
+ try{
+  const t=await lerDoc("tickets/"+c.id);
+  if(chat!==c||!t)return;
+  // as mensagens só são relidas quando o ticket muda
+  const mudou=t.atualizadoEm!==c.versao;
+  if(mudou){const r=await pede(API()+"/tickets/"+c.id+"/msgs?pageSize=300&orderBy=em",{headers:await cab()});if(chat!==c)return;c.msgs=(r.documents||[]).map(simples)}
+  const msgs=c.msgs,ultima=msgs[msgs.length-1],fim=t.status==="encerrado";
+  $("sp-envio").hidden=fim;
+  $("sp-estado").textContent=t.assunto+" · "+(fim?"Encerrado":Date.now()-(t.digitandoAdmin||0)<8000?"Suporte digitando…":ultima&&ultima.de==="jogador"?(t.lidoAdmin>=ultima.em?"Lida pelo suporte":"Enviada"):SITUACAO[t.status]);
+  if(mudou){
+   c.versao=t.atualizadoEm;const el=$("sp-conversa");
+   el.innerHTML=msgs.map(m=>`<div class="msg ${m.de==="jogador"?"minha":""}">${esc(m.texto)}<small>${m.de==="jogador"?"Você":"Suporte"} · ${new Date(m.em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</small></div>`).join("")||`<p class="mut">${fim?"Mensagens apagadas após o prazo.":"Conte o que aconteceu."}</p>`;
+   el.scrollTop=el.scrollHeight;
+   if(ultima&&ultima.de==="admin"&&!fim)await commit([escrita("tickets/"+c.id,{},["lidoJogador"],true)]);
+  }
+ }catch(e){mensagem(e.message)}
+}
+async function enviaMsg(){
+ const campo_=$("sp-texto"),texto=campo_.value.trim(),c=chat;if(!c||!texto)return;
+ await commit([escrita("tickets/"+c.id+"/msgs/"+novoId(),{de:"jogador",texto},["em"]),escrita("tickets/"+c.id,{},["atualizadoEm"],true)]);
+ campo_.value="";mensagem("");await atualizaTicket();
+}
+document.addEventListener("input",e=>{
+ if(e.target.id!=="sp-texto"||!chat||Date.now()-chat.digitou<5000)return;
+ chat.digitou=Date.now();commit([escrita("tickets/"+chat.id,{},["digitandoJogador"],true)]).catch(()=>{});
+});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="sp-texto"){e.preventDefault();enviaMsg().catch(x=>mensagem(x.message))}});
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-au]");if(!b)return;const a=b.dataset.au;
+ try{
+  if(a==="suporte")await telaSuporte();
+  if(a==="ticket")await telaTicket(b.dataset.id);
+  if(a==="novoticket"){b.disabled=true;await abreTicket()}
+  if(a==="enviamsg")await enviaMsg();
+ }catch(x){b.disabled=false;mensagem(x.message)}
+});
+setInterval(()=>presenca().catch(()=>{}),30000);
 
 // ----- política de senha -----
 const SEQUENCIAS=["01234567890","abcdefghijklmnopqrstuvwxyz","qwertyuiop","asdfghjkl","zxcvbnm"].flatMap(s=>[s,[...s].reverse().join("")]);
@@ -1585,7 +1714,7 @@ function telaConta(v){
  ajustaAltura();
  const foco=$(v!=="conflito"&&emailDigitado&&v!=="esqueci"?"au-senha":"au-email");if(foco)foco.focus();
 }
-function fechaConta(){const el=$("auth");el.hidden=true;el.innerHTML="";vista="";document.body.classList.toggle("travado",!!painel);atualizaConta()}
+function fechaConta(){paraChat();const el=$("auth");el.hidden=true;el.innerHTML="";vista="";document.body.classList.toggle("travado",!!painel);atualizaConta()}
 const erroEm=(id,t)=>{const e=$("e-"+id);if(e)e.textContent=t;const c=$(id);if(c)c.setAttribute("aria-invalid",!!t)};
 const mensagem=(t,bom)=>{const e=$("e-geral");if(e){e.textContent=t;e.classList.toggle("bom",!!bom)}};
 async function envia(){
@@ -1621,6 +1750,7 @@ function contaHtml(){
  const s=ler("rc_sync"),quando=s&&s.uid===u.uid?new Date(s.quando).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"ainda não";
  const off=navigator.onLine===false,estado=off?"Offline":!u.verificado?"Não verificado":"Online";
  return `<div class="opc"><span class="quebra">${esc(u.email)}</span><span class="estado ${estado==="Online"?"ok":""}">${estado}</span></div>
+ ${textoBloqueio()}
  ${u.verificado?"":`<div class="aviso">Confirme seu e-mail pelo link que enviamos.<div class="dupla"><button class="sec" data-au="reenviar" ${Date.now()<espera?"disabled":""}>Reenviar</button><button class="sec" data-au="verificar">Já confirmei</button></div></div>`}
  <div class="mut">Última sincronização: <b>${quando}</b></div>${conflito?'<div class="aviso">Há um save diferente na nuvem. Toque em Sincronizar para escolher.</div>':estadoNuvem?`<div class="aviso">${esc(estadoNuvem)}</div>`:""}
  <button class="wide" data-au="sincronizar" ${sincronizando||off?"disabled":""}>${sincronizando?"Sincronizando…":"Sincronizar agora"}</button><button class="sec wide" data-au="sair">Sair da conta</button>${restaurar}`;
@@ -1653,7 +1783,7 @@ document.addEventListener("click",async e=>{
  if(a==="nuvem")resolveConflito(true);
  if(a==="local")resolveConflito(false);
  if(a==="sincronizar")sincronizar(true);
- if(a==="sair"&&confirm("Sair da conta? O jogo continua salvo neste aparelho.")){await sincronizar();AuthService.signOut();grava("rc_sync",null);conflito=null;estadoNuvem="";atualizaConta();toast("Você saiu da conta",true)}
+ if(a==="sair"&&confirm("Sair da conta? O jogo continua salvo neste aparelho.")){await sincronizar();AuthService.signOut();grava("rc_sync",null);bloqueio=null;ultimoSinal=0;contatoDe="";conflito=null;estadoNuvem="";atualizaConta();toast("Você saiu da conta",true)}
  if(a==="reenviar"){try{await AuthService.resendVerificationEmail();espera=Date.now()+60000;toast("E-mail de confirmação enviado",true)}catch(x){toast(x.message,true)}atualizaConta()}
  if(a==="verificar"){try{const u=await AuthService.reload();toast(u.verificado?"E-mail confirmado":"Ainda não confirmado. Abra o link do e-mail.",true)}catch(x){toast(x.message,true)}atualizaConta()}
  if(a==="copia"){const c=ler("rc_copia");if(c)restaura(c.dados)}

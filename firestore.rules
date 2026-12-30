@@ -1,13 +1,152 @@
-// Regras do Firestore do Rota Capixaba: cada pessoa só lê e grava o próprio save.
+// Regras do Firestore do Rota Capixaba (jogo + Admin). Publicar em Firestore -> Regras.
+// Administrador = claim role:"admin" OU documento admins/{uid} com ativo:true (criado só pelo console).
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function logado() { return request.auth != null; }
+    function dono(uid) { return logado() && request.auth.uid == uid; }
+    function isAdmin() {
+      return logado() && (request.auth.token.get('role', '') == 'admin'
+        || (exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+            && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.ativo == true));
+    }
+    function bloqueado(uid) {
+      return exists(/databases/$(database)/documents/bloqueios/$(uid))
+        && (get(/databases/$(database)/documents/bloqueios/$(uid)).data.tipo == 'banido'
+            || (get(/databases/$(database)/documents/bloqueios/$(uid)).data.tipo == 'suspenso'
+                && get(/databases/$(database)/documents/bloqueios/$(uid)).data.ate > request.time));
+    }
+    // toda ação sensível precisa gravar o log no mesmo lote (commit atômico)
+    function comLog(alvo) {
+      let log = /databases/$(database)/documents/logs/$(request.resource.data.logId);
+      return getAfter(log).data.adminId == request.auth.uid
+        && getAfter(log).data.alvo == alvo
+        && getAfter(log).data.em == request.time;
+    }
+
+    match /admins/{uid} {
+      allow get: if dono(uid);
+      allow write: if false;
+    }
+
     match /saves/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow get: if (dono(uid) && !bloqueado(uid)) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if dono(uid) && !bloqueado(uid)
         && request.resource.data.keys().hasOnly(['dados'])
         && request.resource.data.dados is string
         && request.resource.data.dados.size() < 900000;
+    }
+
+    // perfil mínimo visto pelo suporte: nunca tem e-mail completo
+    match /players/{uid} {
+      allow get: if dono(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if dono(uid)
+        && request.resource.data.keys().hasOnly(['empresa','emailMascarado','versao','verificado','relogio','lastSeenAt'])
+        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 40
+        && request.resource.data.emailMascarado is string
+        && request.resource.data.emailMascarado.matches('^.[*]{3}@[^@ ]{1,80}$')
+        && request.resource.data.versao is string && request.resource.data.versao.size() <= 10
+        && request.resource.data.verificado is bool
+        && request.resource.data.relogio is int
+        && request.resource.data.lastSeenAt == request.time;
+    }
+
+    // e-mail completo: usado só para disparar o link oficial de senha (sem listagem)
+    match /contatos/{uid} {
+      allow get: if dono(uid) || isAdmin();
+      allow create, update: if dono(uid)
+        && request.resource.data.keys().hasOnly(['email'])
+        && request.resource.data.email == request.auth.token.email;
+    }
+
+    match /bloqueios/{uid} {
+      allow get: if dono(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['tipo','ate','motivo','adminId','em','logId'])
+        && request.resource.data.tipo in ['suspenso','banido','liberado']
+        && request.resource.data.motivo is string && request.resource.data.motivo.size() >= 5
+        && request.resource.data.adminId == request.auth.uid
+        && request.resource.data.em == request.time
+        && comLog(uid);
+    }
+
+    match /comandos/{uid} {
+      allow get: if dono(uid) || isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['resync','verificar','adminId','logId'])
+        && request.resource.data.adminId == request.auth.uid
+        && comLog(uid);
+    }
+
+    // o app do jogador não lê nem grava nada daqui
+    match /alertas/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.status == 'aberto';
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','observacao','resolvidoPor','resolvidoEm','logId'])
+        && request.resource.data.status == 'resolvido'
+        && request.resource.data.observacao.size() >= 5
+        && request.resource.data.resolvidoPor == request.auth.uid
+        && comLog(resource.data.uid);
+      allow delete: if false;
+    }
+    match /analises/{uid} { allow read, write: if isAdmin(); }
+
+    match /logs/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['adminId','acao','alvo','motivo','em'])
+        && request.resource.data.adminId == request.auth.uid
+        && request.resource.data.acao is string
+        && request.resource.data.alvo is string
+        && request.resource.data.motivo is string && request.resource.data.motivo.size() <= 500
+        && request.resource.data.em == request.time;
+      allow update, delete: if false;
+    }
+
+    match /config/{id} {
+      allow read: if logado();
+      allow write: if isAdmin();
+    }
+
+    match /tickets/{id} {
+      function meu() { return logado() && resource.data.uid == request.auth.uid; }
+      allow read: if meu() || isAdmin();
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly(['uid','empresa','assunto','status','criadoEm','atualizadoEm'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'aberto'
+        && request.resource.data.assunto is string
+        && request.resource.data.assunto.size() > 0 && request.resource.data.assunto.size() <= 80
+        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 40
+        && request.resource.data.criadoEm == request.time;
+      allow update: if (meu() && resource.data.status != 'encerrado'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['atualizadoEm','lidoJogador','digitandoJogador']))
+        || (isAdmin()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','atualizadoEm','lidoAdmin','digitandoAdmin','encerradoEm','expiraEm','mensagensApagadas','logId'])
+            && (request.resource.data.status == resource.data.status
+                || request.resource.data.status != 'encerrado'
+                || comLog(resource.data.uid)));
+      allow delete: if false;
+
+      match /msgs/{msg} {
+        function ticket() { return get(/databases/$(database)/documents/tickets/$(id)).data; }
+        allow read: if isAdmin() || (logado() && ticket().uid == request.auth.uid);
+        allow create: if logado()
+          && ticket().status != 'encerrado'
+          && request.resource.data.keys().hasOnly(['de','texto','em'])
+          && request.resource.data.texto is string
+          && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 1000
+          && request.resource.data.em == request.time
+          && ((request.resource.data.de == 'admin' && isAdmin())
+              || (request.resource.data.de == 'jogador' && ticket().uid == request.auth.uid));
+        allow update: if false;
+        // limpeza: só depois que o ticket encerrado expirou
+        allow delete: if isAdmin() && ticket().status == 'encerrado' && ticket().expiraEm < request.time;
+      }
     }
   }
 }

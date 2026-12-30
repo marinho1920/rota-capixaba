@@ -1,0 +1,4 @@
+node_modules/
+functions/anomalias.js
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
