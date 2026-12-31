@@ -1045,7 +1045,7 @@ function restaura(txt){
  let d;try{d=JSON.parse(txt)}catch(e){}
  if(!d||!d.empresa||!Array.isArray(d.fleet)||!d.fleet.length||!d.fleet.every(f=>V[f.t])||!d.mes||!Array.isArray(d.log))return toast("Código inválido. Cole o backup completo.",true);
  if(!confirm("Trocar o progresso atual pelo backup de "+d.empresa+"?"))return;
- if(d.meta){M={hq:Math.max(M.hq,Math.min(7,+d.meta.hq||1)),obra:M.obra||+d.meta.obra||0};salvaMeta()}delete d.meta;
+ if(d.meta){M={hq:Math.max(M.hq,Math.min(7,+d.meta.hq||1)),obra:M.obra||+d.meta.obra||0};salvaMeta()}delete d.meta;delete d.aparelho;
  S=d;S.visto=Date.now();save();try{sessionStorage.setItem("rc_restaurado","1")}catch(e){}location.reload();
 }
 function aplicaCfg(){document.body.classList.toggle("grande",!!CFG.texto);document.body.classList.toggle("semanim",!CFG.anim)}
@@ -1495,19 +1495,32 @@ const NuvemSave={
  }};
 
 // ----- sincronização -----
-const dadosLocais=()=>JSON.stringify({...S,visto:0,meta:M});
-const resumoTxt=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))|0;return h};
+// identifica este aparelho, para reconhecer o que ele mesmo enviou à nuvem
+const APARELHO=(()=>{let id=ler("rc_aparelho");if(!id){id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);grava("rc_aparelho",id)}return id})();
+const dadosLocais=()=>JSON.stringify({...S,visto:0,meta:M,aparelho:APARELHO});
+// a marca do aparelho não conta na comparação (e saves antigos não têm)
+const resumoTxt=t=>{t=t.replace(/,"aparelho":"[a-z0-9]*"}$/,"}");let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))|0;return h};
 const saveValido=d=>!!(d&&d.empresa&&Array.isArray(d.fleet)&&d.fleet.length&&d.fleet.every(f=>V[f.t])&&d.mes&&Array.isArray(d.log));
 let sincronizando=false,conflito=null,estadoNuvem="";
 const marca=(versao,dados)=>grava("rc_sync",{uid:AuthService.getCurrentUser().uid,versao,resumo:resumoTxt(dados),quando:Date.now()});
 function copiaSeguranca(origem,dados){grava("rc_copia",{origem,quando:Date.now(),dados})}
+// anota o que vai enviar: se o app fechar antes da resposta, ainda reconhece o envio como seu
+async function enviaSave(dados,versao){
+ const uid=AuthService.getCurrentUser().uid,s=ler("rc_sync");
+ grava("rc_sync",{...(s&&s.uid===uid?s:{uid}),enviando:resumoTxt(dados)});
+ marca(await NuvemSave.gravar(dados,versao),dados);
+}
+const lerSave=t=>{try{return JSON.parse(t)||{}}catch(e){return {}}};
+// nada importante muda entre os dois: não há o que perguntar
+const mesmoProgresso=n=>n.empresa===S.empresa&&n.money===S.money&&n.done===S.done&&n.fleet?.length===S.fleet.length&&(n.meta?.hq||1)===M.hq;
 function aplicaNuvem(doc){
  let d;try{d=JSON.parse(doc.dados)}catch(e){}
  if(!saveValido(d)){estadoNuvem="O save da nuvem não abre nesta versão. Atualize o jogo.";toast(estadoNuvem,true);return false}
  if(S.empresa)copiaSeguranca("aparelho",JSON.stringify({...S,meta:M}));
  marca(doc.versao,doc.dados);
- if(d.meta){M={hq:Math.max(1,Math.min(7,+d.meta.hq||1)),obra:+d.meta.obra||0};salvaMeta()}delete d.meta;
- S=d;S.visto=Date.now();save();
+ if(d.meta){M={hq:Math.max(1,Math.min(7,+d.meta.hq||1)),obra:+d.meta.obra||0};salvaMeta()}delete d.meta;delete d.aparelho;
+ // o tempo fora conta desde que esse save foi enviado, para não perder os ganhos offline
+ S=d;S.visto=Math.min(Date.now(),Date.parse(doc.versao)||Date.now());save();
  try{sessionStorage.setItem("rc_restaurado","1")}catch(e){}
  location.reload();return true;
 }
@@ -1523,12 +1536,18 @@ async function sincronizar(manual){
   if(bloqueio){estadoNuvem="";if(manual)toast("Conta bloqueada: o save na nuvem está parado.",true);return}
   if(conflito)return;
   const doc=await NuvemSave.ler(),local=S.empresa?dadosLocais():null,s=ler("rc_sync"),meu=s&&s.uid===u.uid?s:null;
-  if(!doc){if(local)marca(await NuvemSave.gravar(local,null),local)}
+  if(!doc){if(local)await enviaSave(local,null)}
   else if(!local){if(!meu)aplicaNuvem(doc)}
   else if(resumoTxt(doc.dados)===resumoTxt(local))marca(doc.versao,local);
   // ninguém mais mexeu na nuvem desde a última vez deste aparelho: pode enviar
-  else if(meu&&meu.versao===doc.versao){if(meu.resumo!==resumoTxt(local))marca(await NuvemSave.gravar(local,doc.versao),local);else marca(doc.versao,local)}
-  else{conflito=doc;telaConta("conflito")}
+  else if(meu&&meu.versao===doc.versao){if(meu.resumo!==resumoTxt(local))await enviaSave(local,doc.versao);else marca(doc.versao,local)}
+  else{
+   const n=lerSave(doc.dados);
+   // a nuvem tem um envio deste próprio aparelho: o daqui é mais novo
+   if(n.aparelho===APARELHO||meu?.enviando===resumoTxt(doc.dados))await enviaSave(local,doc.versao);
+   else if(mesmoProgresso(n)){copiaSeguranca("nuvem",doc.dados);await enviaSave(local,doc.versao)}
+   else{conflito=doc;telaConta("conflito")}
+  }
   estadoNuvem="";if(manual&&!conflito)toast("Sincronizado",true);
  }catch(e){
   estadoNuvem=e.code==="REDE"?"":e.message;
@@ -1541,7 +1560,7 @@ async function resolveConflito(usarNuvem){
  const local=dadosLocais();
  try{
   copiaSeguranca("nuvem",doc.dados);
-  marca(await NuvemSave.gravar(local,doc.versao),local);
+  await enviaSave(local,doc.versao);
   conflito=null;fechaConta();toast("Save deste aparelho mantido e enviado",true);
  }catch(e){if(e.estado==="FAILED_PRECONDITION"){conflito=null;fechaConta();sincronizar(true)}else mensagem(e.message)}
  atualizaConta();
@@ -1698,8 +1717,10 @@ function telaConta(v){
  const abas=`<div class="abas" role="tablist">${[["entrar","Entrar"],["criar","Criar conta"]].map(([k,n])=>`<button type="button" role="tab" aria-selected="${v===k}" class="${v===k?"":"sec"}" data-au="vista" data-v="${k}">${n}</button>`).join("")}</div>`;
  let corpo;
  if(v==="conflito"){
-  let n={};try{n=JSON.parse(conflito.dados)}catch(e){}
-  corpo=`<p class="mut">O save deste aparelho é diferente do save da nuvem. Escolha qual vale. Antes, o outro é guardado como cópia de segurança.</p>${fichaSave("Na nuvem",n)}${fichaSave("Neste aparelho",{...S,meta:M})}<div class="erro" id="e-geral" role="alert"></div><button type="button" class="wide" data-au="nuvem">Usar save da nuvem</button><button type="button" class="wide sec" data-au="local">Manter save deste aparelho</button>`;
+  const n=lerSave(conflito.dados),aFrente=(S.done||0)>=(n.done||0)&&(S.xp||0)>=(n.xp||0),quando=Date.parse(conflito.versao);
+  const botao=(au,rotulo,principal)=>`<button type="button" class="wide${principal?"":" sec"}" data-au="${au}">${rotulo}${principal?" (recomendado)":""}</button>`;
+  const bn=botao("nuvem","Usar save da nuvem",!aFrente),bl=botao("local","Manter save deste aparelho",aFrente);
+  corpo=`<p class="mut">O save deste aparelho é diferente do save da nuvem. Escolha qual vale. Antes, o outro é guardado como cópia de segurança.</p>${fichaSave(quando?"Na nuvem · enviado em "+new Date(quando).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):"Na nuvem",n)}${fichaSave("Neste aparelho",{...S,meta:M})}<div class="erro" id="e-geral" role="alert"></div>${aFrente?bl+bn:bn+bl}`;
  }else{
   corpo=(v==="esqueci"?`<p class="mut">Enviamos um link para você criar uma nova senha.</p>`:abas)
   +(nuvemLigada()?"":`<p class="aviso">${ERROS.SEM_CONFIG}</p>`)
