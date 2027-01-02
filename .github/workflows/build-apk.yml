@@ -32,9 +32,12 @@ jobs:
           fi
       - name: Montar o projeto Android
         run: |
+          # nome da versão que o jogador vê: publicação 32 = 3.2, 33 = 3.3, 40 = 4.0
+          NOME="$((GITHUB_RUN_NUMBER / 10)).$((GITHUB_RUN_NUMBER % 10))"
+          echo "NOME=$NOME" >> "$GITHUB_ENV"
           mkdir -p app/www
           cp index.html app/www/
-          sed -i "s/const VERSAO=\"web\";/const VERSAO=\"${GITHUB_RUN_NUMBER}\";/" app/www/index.html
+          sed -i "s/const VERSAO=\"web\";/const VERSAO=\"${NOME}\";/" app/www/index.html
           cd app
           npm init -y
           npm install @capacitor/core@7 @capacitor/android@7
@@ -42,8 +45,8 @@ jobs:
           npx cap init "Rota Capixaba" com.marinho.rotacapixaba --web-dir www
           npx cap add android
           sed -i "s/versionCode 1/versionCode ${GITHUB_RUN_NUMBER}/" android/app/build.gradle
-          sed -i "s/versionName \"1.0\"/versionName \"${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
-          grep -q "versionName \"${GITHUB_RUN_NUMBER}\"" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"${NOME}\"/" android/app/build.gradle
+          grep -q "versionName \"${NOME}\"" android/app/build.gradle
           sed -i 's|</manifest>|<uses-permission android:name="android.permission.VIBRATE" />\n</manifest>|' android/app/src/main/AndroidManifest.xml
           cat >> android/app/build.gradle <<'GRADLE'
           android {
@@ -66,4 +69,4 @@ jobs:
       - name: Publicar para baixar
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v${GITHUB_RUN_NUMBER}" rota-capixaba.apk --title "Rota Capixaba v${GITHUB_RUN_NUMBER}" --notes "APK do jogo" --latest
+        run: gh release create "v${GITHUB_RUN_NUMBER}" rota-capixaba.apk --title "Rota Capixaba ${NOME}" --notes "APK do jogo" --latest
