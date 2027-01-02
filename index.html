@@ -1904,7 +1904,7 @@ const poiConfig={
  cafe:{tipo:"acao",n:"Máquina de Café",x:3.6,z:-6.7,raio:1.2,botao:()=>"Tomar café"},
  radio:{tipo:"acao",n:"Rádio",x:1.5,z:-6.8,raio:1.1,botao:()=>radio?"Desligar rádio":"Ligar rádio"},
  luz:{tipo:"acao",n:"Luzes",x:9.4,z:3.1,raio:1.1,botao:()=>noite?"Acender · Modo Dia":"Apagar · Modo Noturno"},
- janela:{tipo:"acao",n:"Janela",x:-9,z:4.4,raio:1.4,botao:()=>pano.on?"Voltar ao escritório":"Olhar o pátio"},
+ janela:{tipo:"acao",n:"Janela",x:-6.9,z:6.4,raio:1.4,botao:()=>pano.on?"Voltar ao escritório":"Olhar o pátio"},
  porta:{tipo:"acao",n:"Oficina",x:-9,z:.9,raio:1.3,botao:()=>S.oficina?"Entrar na oficina":"Oficina bloqueada"},
  tv:{tipo:"painel",n:"Televisão",x:8,z:-6.9,raio:1.1,botao:"Assistir TV"},
  mapa:{tipo:"painel",n:"Mapa de Rotas",x:4.9,z:-6.9,raio:1,botao:"Ver o mapa"},
@@ -2106,7 +2106,7 @@ function cidade(ix,iz,afasta={},rua=true){
   const P=(t,d)=>lateral?[sinal*(base+d),t]:[t,sinal*(base+d)];
   const bx=(alvo,t,d,y,wt,h,wd,cor,brilha)=>{const [x,z]=P(t,d);caixa(alvo,x,y,z,lateral?wd:wt,h,lateral?wt:wd,cor,brilha)};
   const faixa=(alvo,d0,d1,y,escala,cor)=>{const m=lateral?iz+2.4:ix+44,[x0,z0]=P(-m,d0),[x1,z1]=P(m,d1);chaoT(alvo,Math.min(x0,x1),Math.min(z0,z1),Math.max(x0,x1),Math.max(z0,z1),y,escala,cor)};
-  if(!afasta[lado]){
+  {
    faixa(calc,.35,2.4,-.012,1.6,[1,1,1]);faixa(asf,2.4,7.4,-.02,3,[1,1,1]);faixa(calc,7.4,9,-.012,1.6,[1,1,1]);
    for(let t=-meio;t<meio;t+=3.2)bx(v,t,4.9,-.015,1.5,.01,.12,"#e9c25a",true);
    for(let t=-meio+4;t<meio;t+=9){const [x,z]=P(t,2);cil(v,x,0,z,.06,3,"#3a4256",6);bx(v,t,2.25,2.95,.3,.1,.7,"#3a4256");bx(luz,t,2.5,2.9,.22,.08,.28,"#ffe9a0",true)}
@@ -2144,6 +2144,11 @@ function ceuAberto(){
  for(let i=0;i<140;i++){const a=al()*6.2832,h=.18+al()*.75,r=95,x=Math.cos(a)*r*(1-h*.6),z=Math.sin(a)*r*(1-h*.6),y=r*h,t=.22+al()*.18;caixa(noite_,x,y,z,t,t,t,"#eef3ff",true)}
  bola(noite_,-55,50,-70,3.4,3.4,3.4,"#dfe6f5",10,8);for(let i=0;i<noite_.length;i+=11)noite_[i+3]=noite_[i+4]=noite_[i+5]=0;
  return {sol:malha(dia),estrelas:malha(noite_)};
+}
+// galpão da oficina visto de fora (portão de enrolar voltado para +z)
+function galpaoFora(v,x,z,w,d){
+ caixa(v,x,0,z,w,4.4,d,"#8d95a8");caixa(v,x,4.4,z,w+.3,.22,d+.3,OURO);caixa(v,x,0,z+d/2+.01,w*.5,2.9,.02,"#39456b");
+ for(let y=.35;y<2.8;y+=.35)caixa(v,x,y,z+d/2+.03,w*.5,.05,.02,"#20263a");
 }
 function createOffice(nivel,taças,caminhoes){
  const v=[],s=[],g=[],luzes=[],brilho=[],patio=[]; // móveis, sombras, vidros, luzes noturnas, halos, pátio
@@ -2264,12 +2269,16 @@ function createOffice(nivel,taças,caminhoes){
   [[X-.07,.92,-.6],[X-.07,.92,2.6],[X-.07,2.68,2.6],[X-.07,2.68,-.6]]);
  // NPCs também colidem
  for(const n of NPCS)if(!n.area){solido(n.x,n.z,.5,.5);sombra(n.x,n.z,.6,.6)}
- // pátio do lado esquerdo, cidade nos outros lados
- chaoT(patio,-30,-13,-X-.3,13,-.01,3,[1,1,1]);const ps=[];
- for(let z=-9;z<=9;z+=3)chao(-22,z,-15,z+.1,0,"#e9c25a",ps);
- for(let k=0;k<caminhoes;k++){const x=k<6?-18.5:-24.5,z=-7.5+(k%6)*3,cor=["#2b4a8f","#ffc62e","#e7eaf2"][k%3];
-  caixa(ps,x-.5,.45,z,2.6,1.3,1.3,"#e7eaf2");caixa(ps,x-.5,.9,z,2.62,.14,1.32,NAVY);caixa(ps,x+1.35,.35,z,1,1.15,1.3,cor);caixa(ps,x+1.86,.95,z,.03,.4,1.1,VIDRO,true);for(const dx of [-1.4,-.6,1.4])for(const dz of [-.66,.66]){cil(ps,x+dx,.02,z+dz,.2,.42,"#15161c",8)}}
- cena={...malhasCidade(cidade(X,Z,{e:22})),moveis:malha(v),ps:malha(ps),t_piso:malha(piso),t_carpete:malha(tapete),t_madeira:malha(mad),t_asfalto:malha(patio),teto:malha(forro),sombras:malha(s),vidros:malha(g),luzes:malha(luzes),brilho:malha(brilho),...ceuAberto()};vidros=cena.vidros;
+ // lado de fora segue as portas: pátio na frente (porta do Pátio), galpão da oficina à esquerda (porta da Oficina)
+ chaoT(patio,-12,Z+.3,12,29.6,-.01,3,[1,1,1]);const ps=[];
+ for(let x=-10.5;x<=10.5;x+=3.5)for(const z of [15,23])chao(x-.06,z-2.4,x+.06,z+2.4,0,"#e9c25a",ps);
+ for(let k=0;k<caminhoes;k++){const x=-8.75+(k%6)*3.5,z=k<6?15:23,cor=["#2b4a8f","#ffc62e","#e7eaf2"][k%3];
+  caixa(ps,x,.45,z+.5,1.3,1.3,2.6,"#e7eaf2");caixa(ps,x,.9,z+.5,1.32,.14,2.62,NAVY);caixa(ps,x,.35,z-1.35,1.3,1.15,1,cor);caixa(ps,x,.95,z-1.86,1.1,.4,.03,VIDRO,true);for(const dz of [-1.4,.6,1.4])for(const dx of [-.62,.62])roda(ps,x+dx,.3,z+dz,.28,.24,10)}
+ for(let z=9;z<=29;z+=2)for(const x of [-12,12])caixa(ps,x,0,z,.12,1.2,.12,NAVY);
+ galpaoFora(ps,-15.9,-2.4,10.8,9.2);
+ placa(512,96,(c,w,h)=>{c.fillStyle="#10203f";c.fillRect(0,0,w,h);c.textAlign="center";c.textBaseline="middle";c.fillStyle="#ffc62e";c.font="900 52px system-ui,sans-serif";c.fillText("OFICINA MARINHO",w/2,h/2+2)},
+  [[-18.6,3.2,2.24],[-13.2,3.2,2.24],[-13.2,4.2,2.24],[-18.6,4.2,2.24]]);
+ cena={...malhasCidade(cidade(X,Z,{e:12,f:22})),moveis:malha(v),ps:malha(ps),t_piso:malha(piso),t_carpete:malha(tapete),t_madeira:malha(mad),t_asfalto:malha(patio),teto:malha(forro),sombras:malha(s),vidros:malha(g),luzes:malha(luzes),brilho:malha(brilho),...ceuAberto()};vidros=cena.vidros;
 }
 function createOficina(){
  const v=[],s=[],luzes=[],brilho=[];
@@ -2353,6 +2362,9 @@ function createPatio(){
  caixa(v,0,0,-Z-.08,2.6,2.7,.04,OURO,true);caixa(v,0,0,-Z-.05,2.3,2.55,.04,NAVY,true);
  placa(512,128,(c,w,h)=>{c.fillStyle="#10203f";c.fillRect(0,0,w,h);c.textAlign="center";c.textBaseline="middle";c.fillStyle="#ffc62e";c.font="900 76px system-ui,sans-serif";c.fillText("MARINHO",w/2,h/2+3)},
   [[-2.6,3,-Z-.07],[2.6,3,-Z-.07],[2.6,4.3,-Z-.07],[-2.6,4.3,-Z-.07]],placasPat);
+ galpaoFora(v,-14.6,-Z-1.6,4.6,3);
+ placa(512,96,(c,w,h)=>{c.fillStyle="#10203f";c.fillRect(0,0,w,h);c.textAlign="center";c.textBaseline="middle";c.fillStyle="#ffc62e";c.font="900 60px system-ui,sans-serif";c.fillText("OFICINA",w/2,h/2+2)},
+  [[-16,3.2,-Z-.07],[-13.2,3.2,-Z-.07],[-13.2,3.9,-Z-.07],[-16,3.9,-Z-.07]],placasPat);
  // cerca e portão
  const poste=(x,z)=>caixa(v,x,0,z,.14,1.3,.14,NAVY);
  for(let z=-Z;z<=Z;z+=2){poste(-X,z);poste(X,z)}
@@ -2469,7 +2481,7 @@ function camera(dt){
 function vista(){
  const frente=.8*(1-senta.t),olho=[cam.x,cam.y,cam.z],alvo=[jog.x-Math.sin(cam.yaw)*frente,1.15,jog.z-Math.cos(cam.yaw)*frente];
  const k=pano.t*pano.t*(3-2*pano.t);if(!k)return [olho,alvo];
- const a=Math.PI/2+pano.yaw,d=21+M.hq*.6,po=[-23+Math.sin(a)*d,14+M.hq*.5,Math.cos(a)*d],pa=[-23,0,0];
+ const a=pano.yaw,d=22+M.hq*.6,po=[Math.sin(a)*d,14+M.hq*.5,18-Math.cos(a)*d],pa=[0,0,18];
  const meio=(u,v,i)=>u+(v-u)*k+(i===1?Math.sin(k*Math.PI)*3:0);
  return [olho.map((u,i)=>meio(u,po[i],i)),alvo.map((u,i)=>u+(pa[i]-u)*k)];
 }
@@ -2518,7 +2530,7 @@ function render(agora){
  // carros passando na rua (frente, fundo e direita)
  const L=lim(),fx=area==="patio";
  carrosRua.forEach((m,i)=>{const t=((agora/1000*(6+i)+i*37)%100)-50,ida=i%2?-1:1,lado=i<2;
-  const x=i===3?L.x+4.9:t*ida,z=i===3?t:(lado?1:-1)*(L.z+4.9)+(ida>0?.9:-.9);
+  const x=i===3?L.x+4.9:t*ida,z=i===3?t:(lado?1:-1)*(L.z+4.9+(lado&&escritorio?22:0))+(ida>0?.9:-.9);
   desenha(m,mult(move(x,0,z),giraY(i===3?0:ida>0?Math.PI/2:-Math.PI/2)))});
  gl.uniform3fv(loc.amb,ambiente);gl.uniform1f(loc.forca,noite?area==="patio"?.5:1:0);
  desenha(c3.moveis,I);if(c3.ps)desenha(c3.ps,I);
