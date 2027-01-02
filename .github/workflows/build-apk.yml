@@ -32,8 +32,11 @@ jobs:
           fi
       - name: Montar o projeto Android
         run: |
-          # nome da versão que o jogador vê: publicação 32 = 3.2, 33 = 3.3, 40 = 4.0
-          NOME="$((GITHUB_RUN_NUMBER / 10)).$((GITHUB_RUN_NUMBER % 10))"
+          # nome da versão que o jogador vê: publicação 32 = 3.2, 40 = 4.0;
+          # a partir da publicação 100 recomeça em 1.0.0, 1.0.1, ... 1.1.0, ... 2.0.0
+          N=$GITHUB_RUN_NUMBER
+          if [ "$N" -lt 100 ]; then NOME="$((N / 10)).$((N % 10))"
+          else M=$((N - 100)); NOME="$((1 + M / 100)).$((M / 10 % 10)).$((M % 10))"; fi
           echo "NOME=$NOME" >> "$GITHUB_ENV"
           mkdir -p app/www
           cp index.html app/www/
