@@ -2050,7 +2050,7 @@ function criaTexturas(){
   g.fillStyle="#a8a396";for(const p of [0,127,254]){g.fillRect(p,0,2,t);g.fillRect(0,p,t,2)}});
  TEX.carpete=textura(128,(g,t)=>{g.fillStyle="#1b2f63";g.fillRect(0,0,t,t);grao(g,t,2200,"#3a559c");grao(g,t,1400,"#0c1836")});
  TEX.madeira=textura(256,(g,t)=>{for(let i=0;i<8;i++){g.fillStyle=["#7a4f2c","#87592f","#704626","#80532d"][i%4];g.fillRect(i*32,0,32,t);g.strokeStyle="#4a2c17";g.globalAlpha=.4;for(let k=0;k<6;k++){g.beginPath();const x=i*32+al()*28;g.moveTo(x,0);g.bezierCurveTo(x+5,80,x-5,170,x,t);g.stroke()}g.globalAlpha=1;g.fillStyle="#2c1a0d";g.fillRect(i*32,0,3,t)}});
- TEX.asfalto=textura(128,(g,t)=>{g.fillStyle="#454b59";g.fillRect(0,0,t,t);grao(g,t,1500,"#737b8c");grao(g,t,900,"#20242e")});
+ TEX.asfalto=textura(128,(g,t)=>{g.fillStyle="#454b59";g.fillRect(0,0,t,t);grao(g,t,700,"#626979");grao(g,t,400,"#323744")});
  TEX.concreto=textura(128,(g,t)=>{g.fillStyle="#9a9ea8";g.fillRect(0,0,t,t);grao(g,t,1200,"#5d626e");g.fillStyle="#6f7480";g.fillRect(0,0,t,2);g.fillRect(0,0,2,t)});
  const fachadas=[["#c9b79c","#5d7fa6"],["#33456e","#8fd0f5"],["#b7bcc8","#3f6491"]];
  fachadas.forEach(([parede,vidro],k)=>{
@@ -2096,45 +2096,68 @@ function teto(v,X,Z,H,cor,viga){
  for(let x=-X+4;x<X;x+=4)caixa(v,x,H-.1,0,.14,.1,2*Z,viga,true);
  for(let x=-X+2;x<X;x+=4)for(let z=-Z+2.6;z<Z;z+=4.6){caixa(v,x,H-.04,z,1.5,.03,.75,"#9aa2b5",true);caixa(v,x,H-.055,z,1.36,.02,.62,"#fffaf0",true)}
 }
-// cidade em volta: calçada, rua, árvores, postes, casas e prédios
-function cidade(ix,iz,afasta={},rua=true){
- let sem=11;const al=()=>(sem=(sem*16807)%2147483647)/2147483647,sorte=l=>l[al()*l.length|0];
+// cidade em volta: um terreno retangular cercado por calçada, rua (com esquinas), árvores, casas e prédios.
+// l, r, b, f = distância do centro até a borda do terreno (esquerda, direita, fundo, frente)
+const LOTE={escritorio:{l:22,r:13,b:8,f:30},oficina:{l:9.4,r:9.4,b:7.4,f:7.4},patio:{l:17,r:17,b:17,f:13}};
+function cidade({l,r,b,f}){
+ let sem=11;const al=()=>(sem=(sem*16807)%2147483647)/2147483647,sorte=lista=>lista[al()*lista.length|0];
  const v=[],luz=[],asf=[],calc=[],fach=[[],[],[]];
- if(rua)chaoT(calc,-110,-110,110,110,-.05,3,[.72,.76,.7]);
- for(const lado of ["e","d","f","t"]){
-  const lateral=lado==="e"||lado==="d",sinal=lado==="e"||lado==="t"?-1:1,base=(lateral?ix:iz)+(afasta[lado]||0),meio=lateral?iz+9:ix+42;
-  const P=(t,d)=>lateral?[sinal*(base+d),t]:[t,sinal*(base+d)];
+ chaoT(calc,-120,-120,120,120,-.05,3,[.72,.76,.7]);
+ // anel entre d0 e d1 metros além do terreno, em quatro pedaços que não se sobrepõem
+ const anel=(alvo,d0,d1,y,escala)=>{
+  chaoT(alvo,-l-d1,-b-d1,r+d1,-b-d0,y,escala);chaoT(alvo,-l-d1,f+d0,r+d1,f+d1,y,escala);
+  chaoT(alvo,-l-d1,-b-d0,-l-d0,f+d0,y,escala);chaoT(alvo,r+d0,-b-d0,r+d1,f+d0,y,escala)};
+ anel(calc,.35,2.4,-.012,1.6);anel(asf,2.4,7.4,-.02,3);anel(calc,7.4,9.4,-.012,1.6);
+ // faixa central, somente nos trechos retos
+ for(let x=-l+.5;x<r-2;x+=3.2)for(const z of [-b-4.9,f+4.9])caixa(v,x+.75,-.015,z,1.5,.01,.12,"#e9c25a",true);
+ for(let z=-b+.5;z<f-2;z+=3.2)for(const x of [-l-4.9,r+4.9])caixa(v,x,-.015,z+.75,.12,.01,1.5,"#e9c25a",true);
+ // os quatro lados; t corre ao longo do lado e d é a distância para fora do terreno
+ const lados=[
+  {de:-l,ate:r,P:(t,d)=>[t,-b-d],eixo:"x",s:-1},{de:-l,ate:r,P:(t,d)=>[t,f+d],eixo:"x",s:1},
+  {de:-b,ate:f,P:(t,d)=>[-l-d,t],eixo:"z",s:-1},{de:-b,ate:f,P:(t,d)=>[r+d,t],eixo:"z",s:1}];
+ for(const L of lados){
+  const {P,eixo,s:sinal}=L,lateral=eixo==="z",comp=L.ate-L.de;
   const bx=(alvo,t,d,y,wt,h,wd,cor,brilha)=>{const [x,z]=P(t,d);caixa(alvo,x,y,z,lateral?wd:wt,h,lateral?wt:wd,cor,brilha)};
-  const faixa=(alvo,d0,d1,y,escala,cor)=>{const m=lateral?iz+2.4:ix+44,[x0,z0]=P(-m,d0),[x1,z1]=P(m,d1);chaoT(alvo,Math.min(x0,x1),Math.min(z0,z1),Math.max(x0,x1),Math.max(z0,z1),y,escala,cor)};
-  {
-   faixa(calc,.35,2.4,-.012,1.6,[1,1,1]);faixa(asf,2.4,7.4,-.02,3,[1,1,1]);faixa(calc,7.4,9,-.012,1.6,[1,1,1]);
-   for(let t=-meio;t<meio;t+=3.2)bx(v,t,4.9,-.015,1.5,.01,.12,"#e9c25a",true);
-   for(let t=-meio+4;t<meio;t+=9){const [x,z]=P(t,2);cil(v,x,0,z,.06,3,"#3a4256",6);bx(v,t,2.25,2.95,.3,.1,.7,"#3a4256");bx(luz,t,2.5,2.9,.22,.08,.28,"#ffe9a0",true)}
-  }
-  for(let t=-meio+2;t<meio;t+=5.6){const [x,z]=P(t+al(),8.4);const h=.9+al()*.5;cil(v,x,0,z,.11,h,"#6a4526",6);bola(v,x,h+.5,z,.75,.7,.75,sorte(["#2f8f55","#3aa564","#27794a"]),7,5);bola(v,x+.3,h+.95,z-.2,.45,.4,.45,"#48b873",6,4)}
-  // casas com telhado de duas águas
-  for(let t=-meio+3;t<meio-2;t+=5){
-   const h=2+al()*.9,cor=sorte(["#e8c9a0","#a8cbe0","#e6a49a","#cfe0b0","#f1e3b5","#d9d4ec"]),telha=sorte(["#a8432e","#8c3a2a","#3d5a80","#6e4a38"]),d=12.4;
+  // postes na calçada de dentro
+  for(let t=L.de+3;t<L.ate-1;t+=10){const [x,z]=P(t,1.9);cil(v,x,0,z,.06,4.4,"#3a4256",6);bx(v,t,2.15,4.35,.3,.1,.7,"#3a4256");bx(luz,t,2.4,4.3,.22,.08,.28,"#ffe9a0",true)}
+  // árvores na calçada de fora
+  for(let t=L.de+1;t<L.ate;t+=5.6){const [x,z]=P(t,8.4),h=.9+al()*.5;cil(v,x,0,z,.11,h,"#6a4526",6);bola(v,x,h+.5,z,.75,.7,.75,sorte(["#2f8f55","#3aa564","#27794a"]),7,5);bola(v,x+.3,h+.95,z-.2,.45,.4,.45,"#48b873",6,4)}
+  // fileira de casas: nas frentes/fundos vai até a esquina; nas laterais fica entre as outras duas fileiras
+  const extra=lateral?9:13,n=Math.floor((comp+2*extra)/5),passo=(comp+2*extra)/n;
+  for(let i=0;i<n;i++){
+   const t=L.de-extra+passo*(i+.5),h=2+al()*.9,cor=sorte(["#e8c9a0","#a8cbe0","#e6a49a","#cfe0b0","#f1e3b5","#d9d4ec"]),telha=sorte(["#a8432e","#8c3a2a","#3d5a80","#6e4a38"]),d=12.4,alto=h+1.25;
    bx(v,t,d,0,3.6,h,3,cor);
-   const n=(x_,y,d_)=>{const [x,z]=P(x_,d_);return [x,y,z]},a=t-2,b=t+2,alto=h+1.25;
-   for(const [d0,dd] of [[d-1.8,-1],[d+1.8,1]]){const q=[n(a,h,d0),n(b,h,d0),n(b,alto,d),n(a,alto,d)];face(v,q,lateral?[sinal*dd*.6,.8,0]:[0,.8,sinal*dd*.6],telha)}
-   for(const e of [t-1.8,t+1.8])face(v,[n(e,h,d-1.5),n(e,h,d+1.5),n(e,alto-.15,d),n(e,alto-.15,d)],lateral?[0,0,e<t?-1:1]:[e<t?-1:1,0,0],cor);
+   const pt=(t_,y,d_)=>{const [x,z]=P(t_,d_);return [x,y,z]},a=t-2,c=t+2;
+   for(const [d0,dd] of [[d-1.8,-1],[d+1.8,1]])face(v,[pt(a,h,d0),pt(c,h,d0),pt(c,alto,d),pt(a,alto,d)],lateral?[sinal*dd*.6,.8,0]:[0,.8,sinal*dd*.6],telha);
+   for(const e of [t-1.8,t+1.8])face(v,[pt(e,h,d-1.5),pt(e,h,d+1.5),pt(e,alto-.15,d),pt(e,alto-.15,d)],lateral?[0,0,e<t?-1:1]:[e<t?-1:1,0,0],cor);
    bx(v,t,d-1.52,0,.7,1.4,.05,"#5a3a22");
    for(const dt of [-1.15,1.15]){bx(v,t+dt,d-1.52,.8,.72,.72,.04,"#ffffff");bx(v,t+dt,d-1.545,.86,.6,.6,.02,"#5d7fa6",true);bx(luz,t+dt,d-1.56,.86,.6,.6,.02,"#ffd978",true)}
   }
-  // duas fileiras de prédios e a silhueta ao longe
-  for(const [d,alt,passo] of [[20,5,7.5],[31,9,9]])for(let t=-meio;t<meio;t+=passo){
-   const w=passo*.55+al()*1.6,prof=4+al()*2,h=alt+al()*alt,k=al()*3|0,f=fach[k],[x,z]=P(t+al()*1.5,d+al()*2),wx=lateral?prof:w,wz=lateral?w:prof;
-   const a=x-wx/2,b=x+wx/2,c=z-wz/2,e=z+wz/2,U=w_=>Math.round(w_/1.9),Hh=Math.round(h/1.9),uv=u=>[[0,Hh],[u,Hh],[u,0],[0,0]];
-   face(f,[[a,0,e],[b,0,e],[b,h,e],[a,h,e]],[0,0,1],[1,1,1],uv(U(wx)));face(f,[[b,0,c],[a,0,c],[a,h,c],[b,h,c]],[0,0,-1],[1,1,1],uv(U(wx)));
-   face(f,[[b,0,e],[b,0,c],[b,h,c],[b,h,e]],[1,0,0],[1,1,1],uv(U(wz)));face(f,[[a,0,c],[a,0,e],[a,h,e],[a,h,c]],[-1,0,0],[1,1,1],uv(U(wz)));
-   caixa(v,x,h,z,wx+.2,.22,wz+.2,sorte([OURO,"#3a4256","#c9ced9"]));caixa(v,x+wx*.2,h+.22,z,.9,.7,.9,"#6b7388");if(al()<.3)cil(v,x-wx*.2,h+.22,z,.05,2,"#c9ced9",5);
+  // duas fileiras de prédios e a silhueta ao longe, sem um entrar no outro
+  for(const [d,alt,vao] of [[20,5,7.5],[31,9,9]]){
+   const sobra=lateral?d-4:d+4,qt=Math.floor((comp+2*sobra)/vao),cada=(comp+2*sobra)/qt;
+   for(let i=0;i<qt;i++){
+    const w=Math.min(cada-.8,vao*.55+al()*1.6),prof=4+al()*2,h=alt+al()*alt,k=al()*3|0,fc=fach[k],[x,z]=P(L.de-sobra+cada*(i+.5),d+al()*1.5),wx=lateral?prof:w,wz=lateral?w:prof;
+    const x0=x-wx/2,x1=x+wx/2,z0=z-wz/2,z1=z+wz/2,U=m=>Math.max(1,Math.round(m/1.9)),H=U(h),uv=u=>[[0,H],[u,H],[u,0],[0,0]];
+    face(fc,[[x0,0,z1],[x1,0,z1],[x1,h,z1],[x0,h,z1]],[0,0,1],[1,1,1],uv(U(wx)));face(fc,[[x1,0,z0],[x0,0,z0],[x0,h,z0],[x1,h,z0]],[0,0,-1],[1,1,1],uv(U(wx)));
+    face(fc,[[x1,0,z1],[x1,0,z0],[x1,h,z0],[x1,h,z1]],[1,0,0],[1,1,1],uv(U(wz)));face(fc,[[x0,0,z0],[x0,0,z1],[x0,h,z1],[x0,h,z0]],[-1,0,0],[1,1,1],uv(U(wz)));
+    caixa(v,x,h,z,wx+.2,.22,wz+.2,sorte([OURO,"#3a4256","#c9ced9"]));caixa(v,x+wx*.2,h+.22,z,.9,.7,.9,"#6b7388");if(al()<.3)cil(v,x-wx*.2,h+.22,z,.05,2,"#c9ced9",5);
+   }
   }
-  for(let t=-meio;t<meio;t+=8){const [x,z]=P(t+al()*3,48+al()*12),h=10+al()*18;caixa(v,x,0,z,6,h,6,sorte(["#44557f","#566a92","#37456b"]))}
+  const sobra=lateral?42:52;
+  for(let t=L.de-sobra;t<=L.ate+sobra;t+=8){const [x,z]=P(t,48+al()*8),h=10+al()*18;caixa(v,x,0,z,5.5,h,5.5,sorte(["#44557f","#566a92","#37456b"]))}
  }
  return {v,luz,asf,calc,fach};
 }
 const malhasCidade=c=>({cid:malha(c.v),cidluz:malha(c.luz),t_asfalto_c:malha(c.asf),t_concreto_c:malha(c.calc),f_0:malha(c.fach[0]),f_1:malha(c.fach[1]),f_2:malha(c.fach[2])});
+// posição na pista que contorna o quarteirão (d = distância da borda); fase separa os carros da mesma pista
+function voltaRua({l,r,b,f},d,andado,fase){
+ const x0=-l-d,x1=r+d,z0=-b-d,z1=f+d,w=x1-x0,h=z1-z0,total=2*(w+h);let t=((andado%total)+total+fase*total)%total;
+ if(t<w)return {x:x0+t,z:z0,ang:Math.PI/2};t-=w;
+ if(t<h)return {x:x1,z:z0+t,ang:0};t-=h;
+ if(t<w)return {x:x1-t,z:z1,ang:-Math.PI/2};t-=w;
+ return {x:x0,z:z1-t,ang:Math.PI};
+}
 // sol, nuvens, lua e estrelas
 function ceuAberto(){
  const dia=[],noite_=[];
@@ -2174,7 +2197,10 @@ function createOffice(nivel,taças,caminhoes){
  // quadros e relógio
  const quadro_=(x,z,eixo,cores)=>{const q=(a,y,w,h,c_,prof,b)=>eixo==="x"?caixa(v,x-Math.sign(x)*prof,y,z+a,.02,h,w,c_,b):caixa(v,x+a,y,z-Math.sign(z)*prof,w,h,.02,c_,b);q(0,1.5,1.06,.76,OURO,.02);q(0,1.54,.98,.68,"#f3f5fa",.035);q(-.2,1.62,.4,.34,cores[0],.048,true);q(.16,1.78,.46,.36,cores[1],.05,true)};
  quadro_(X,-7.35,"x",[NAVY,OURO]);quadro_(X,2.98,"x",["#2f9e62",NAVY]);quadro_(-X,-2.6,"x",["#c0392b",NAVY]);quadro_(-X,-6,"x",[OURO,"#4aa8ff"]);
- caixa(v,0,2.95,Z-.04,.62,.62,.04,OURO);caixa(v,0,3,Z-.06,.52,.52,.03,"#f3f5fa");caixa(v,0,3.25,Z-.08,.03,.2,.01,"#15161c",true);caixa(v,.07,3.24,Z-.08,.16,.03,.01,"#15161c",true);
+ placa(128,128,(c,w)=>{c.fillStyle="#14264f";c.fillRect(0,0,w,w);c.fillStyle="#ffc62e";c.beginPath();c.arc(64,64,60,0,7);c.fill();c.fillStyle="#fff";c.beginPath();c.arc(64,64,54,0,7);c.fill();c.strokeStyle="#14264f";c.lineCap="round";
+  for(let i=0;i<12;i++){const a=i*Math.PI/6;c.lineWidth=i%3?2:5;c.beginPath();c.moveTo(64+Math.sin(a)*44,64-Math.cos(a)*44);c.lineTo(64+Math.sin(a)*50,64-Math.cos(a)*50);c.stroke()}
+  c.lineWidth=6;c.beginPath();c.moveTo(64,64);c.lineTo(42,48);c.stroke();c.lineWidth=4;c.beginPath();c.moveTo(64,64);c.lineTo(94,44);c.stroke()},
+  [[.3,3.08,Z-.02],[-.3,3.08,Z-.02],[-.3,3.68,Z-.02],[.3,3.68,Z-.02]]);
  teto(forro,X,Z,H,"#d6dbe6","#b7bfd0");
  // porta da oficina: trancada com cadeado até a empresa montar a sua
  // porta de entrada
@@ -2278,7 +2304,7 @@ function createOffice(nivel,taças,caminhoes){
  galpaoFora(ps,-15.9,-2.4,10.8,9.2);
  placa(512,96,(c,w,h)=>{c.fillStyle="#10203f";c.fillRect(0,0,w,h);c.textAlign="center";c.textBaseline="middle";c.fillStyle="#ffc62e";c.font="900 52px system-ui,sans-serif";c.fillText("OFICINA MARINHO",w/2,h/2+2)},
   [[-18.6,3.2,2.24],[-13.2,3.2,2.24],[-13.2,4.2,2.24],[-18.6,4.2,2.24]]);
- cena={...malhasCidade(cidade(X,Z,{e:12,f:22})),moveis:malha(v),ps:malha(ps),t_piso:malha(piso),t_carpete:malha(tapete),t_madeira:malha(mad),t_asfalto:malha(patio),teto:malha(forro),sombras:malha(s),vidros:malha(g),luzes:malha(luzes),brilho:malha(brilho),...ceuAberto()};vidros=cena.vidros;
+ cena={...malhasCidade(cidade(LOTE.escritorio)),moveis:malha(v),ps:malha(ps),t_piso:malha(piso),t_carpete:malha(tapete),t_madeira:malha(mad),t_asfalto:malha(patio),teto:malha(forro),sombras:malha(s),vidros:malha(g),luzes:malha(luzes),brilho:malha(brilho),...ceuAberto()};vidros=cena.vidros;
 }
 function createOficina(){
  const v=[],s=[],luzes=[],brilho=[];
@@ -2306,7 +2332,7 @@ function createOficina(){
   solido(x,-4.6,2.6,4);sombra(x,-4.6,2.2,4);halo(x,-3.6,2.2);
   const f=lista[i];
   placa(256,96,(c,w,h)=>{c.fillStyle="#10203f";c.fillRect(0,0,w,h);c.textAlign="center";c.fillStyle="#ffc62e";c.font="800 34px system-ui,sans-serif";c.fillText("BOX "+(i+1),w/2,40);c.fillStyle="#fff";c.font="600 28px system-ui,sans-serif";c.fillText(f?f.placa:"livre",w/2,78)},
-   [[x-.8,2.45,-Z+.04],[x+.8,2.45,-Z+.04],[x+.8,3.05,-Z+.04],[x-.8,3.05,-Z+.04]],placasOfi);
+   [[x-.8,3.2,-Z+.04],[x+.8,3.2,-Z+.04],[x+.8,3.8,-Z+.04],[x-.8,3.8,-Z+.04]],placasOfi);
   if(!f)return;
   const cor=["#2b4a8f","#ffc62e","#e7eaf2"][f.t%3],y=.65,pequeno=qtd(f)<=4;
   caixa(v,x,y,-4.6,1.5,.16,3.5,"#20263a");
@@ -2332,7 +2358,7 @@ function createOficina(){
  placa(512,96,(c,w,h)=>{c.fillStyle="#10203f";c.fillRect(0,0,w,h);c.textAlign="center";c.textBaseline="middle";c.fillStyle="#ffc62e";c.font="900 52px system-ui,sans-serif";c.fillText("OFICINA MARINHO",w/2,h/2+2)},
   [[-X+.04,2.4,4.9],[-X+.04,2.4,1.1],[-X+.04,3.1,1.1],[-X+.04,3.1,4.9]],placasOfi);
  for(const n of NPCS)if(n.area==="oficina"){solido(n.x,n.z,.5,.5);sombra(n.x,n.z,.6,.6)}
- cenaOfi={...malhasCidade(cidade(X,Z)),moveis:malha(v),t_concreto:malha(piso),teto:malha(forro),vidros:malha(g),sombras:malha(s),luzes:malha(luzes),brilho:malha(brilho),...ceuAberto()};solidosOfi=solidos;
+ cenaOfi={...malhasCidade(cidade(LOTE.oficina)),moveis:malha(v),t_concreto:malha(piso),teto:malha(forro),vidros:malha(g),sombras:malha(s),luzes:malha(luzes),brilho:malha(brilho),...ceuAberto()};solidosOfi=solidos;
 }
 // caminhão visto de frente para +z, centrado na origem
 function modelo(v,f){
@@ -2365,6 +2391,9 @@ function createPatio(){
  galpaoFora(v,-14.6,-Z-1.6,4.6,3);
  placa(512,96,(c,w,h)=>{c.fillStyle="#10203f";c.fillRect(0,0,w,h);c.textAlign="center";c.textBaseline="middle";c.fillStyle="#ffc62e";c.font="900 60px system-ui,sans-serif";c.fillText("OFICINA",w/2,h/2+2)},
   [[-16,3.2,-Z-.07],[-13.2,3.2,-Z-.07],[-13.2,3.9,-Z-.07],[-16,3.9,-Z-.07]],placasPat);
+ // fecha o fundo dos dois lados da fachada
+ for(const x of [12.5,14,15.5,17])caixa(v,x,0,-Z,.14,1.3,.14,NAVY);
+ for(const y of [.6,1.15])caixa(v,14.5,y,-Z,5,.06,.06,OURO);
  // cerca e portão
  const poste=(x,z)=>caixa(v,x,0,z,.14,1.3,.14,NAVY);
  for(let z=-Z;z<=Z;z+=2){poste(-X,z);poste(X,z)}
@@ -2374,13 +2403,13 @@ function createPatio(){
  for(const x of [-3.4,3.4]){caixa(v,x,0,Z,.45,2.6,.45,NAVY);caixa(v,x,2.6,Z,.55,.14,.55,OURO);solido(x,Z,.45,.45)}
  // bomba de diesel
  caixa(v,13.6,0,8.2,2.2,.14,1.4,"#c9ced9");for(const x of [12.9,14.3]){caixa(v,x,.14,8.2,.55,1.35,.45,"#c0392b");caixa(v,x,.95,7.96,.4,.36,.02,"#0e1a36",true);caixa(v,x,1.49,8.2,.62,.14,.52,OURO);cil(v,x+.36,.6,8.2,.035,.6,"#15161c",6)}
- for(const x of [11.9,15.3]){cil(v,x,0,8.2,.09,3,"#c9ced9",8)}caixa(v,13.6,3,8.2,4.4,.3,2.6,NAVY);caixa(v,13.6,3.3,8.2,4.5,.1,2.7,OURO);caixa(luzes,13.6,2.98,8.2,3.6,.02,1.8,"#fffaf0",true);solido(13.6,8.2,2.2,1.4);sombra(13.8,8.4,2.6,1.8);
+ for(const x of [11.9,15.3]){cil(v,x,0,8.2,.09,4.4,"#c9ced9",8)}caixa(v,13.6,4.4,8.2,4.4,.3,2.6,NAVY);caixa(v,13.6,4.7,8.2,4.5,.1,2.7,OURO);caixa(luzes,13.6,4.38,8.2,3.6,.02,1.8,"#fffaf0",true);solido(13.6,8.2,2.2,1.4);sombra(13.8,8.4,2.6,1.8);
  // central de despacho (guarita) e postes de luz
  caixa(v,-13,0,11.6,2.4,2.3,1.6,NAVY);caixa(v,-13,2.3,11.6,2.7,.18,1.9,OURO);caixa(v,-13,1,10.78,1.7,.8,.03,"#9fd8fb",true);caixa(luzes,-13,1.05,10.75,1.6,.7,.02,"#ffe9a0",true);
  solido(-13,11.6,2.4,1.6);sombra(-12.8,11.7,2.6,1.8);
  placa(256,64,(c,w,h)=>{c.fillStyle="#ffc62e";c.fillRect(0,0,w,h);c.textAlign="center";c.textBaseline="middle";c.fillStyle="#10203f";c.font="800 34px system-ui,sans-serif";c.fillText("DESPACHO",w/2,h/2+2)},
   [[-12,1.85,10.77],[-14,1.85,10.77],[-14,2.25,10.77],[-12,2.25,10.77]],placasPat);
- for(const [x,z] of [[-15.5,-10],[15.5,-10],[-15.5,.7],[15.5,.7],[8,11.8]]){caixa(v,x,0,z,.14,3.4,.14,CINZA);caixa(v,x,3.4,z,.6,.18,.4,"#f3e3ae");caixa(luzes,x,3.38,z,.64,.2,.44,"#ffe27a",true);solido(x,z,.2,.2);halo(x,z,3)}
+ for(const [x,z] of [[-15.5,-10],[15.5,-10],[-15.5,.7],[15.5,.7],[8,11.8]]){caixa(v,x,0,z,.14,4.6,.14,CINZA);caixa(v,x,4.6,z,.6,.18,.4,"#f3e3ae");caixa(luzes,x,4.58,z,.64,.2,.44,"#ffe27a",true);solido(x,z,.2,.2);halo(x,z,3)}
  // veículos nas vagas
  carros=Array(12).fill(null);
  vagas.forEach((pl,i)=>{const f=S.fleet.find(v=>v.placa===pl);if(!f)return;const {x,z}=VAGA(i),m=[];
@@ -2389,7 +2418,7 @@ function createPatio(){
   placa(128,40,(c,w,h)=>{c.fillStyle="#f3f5fa";c.fillRect(0,0,w,h);c.fillStyle="#10203f";c.fillRect(0,0,w,7);c.textAlign="center";c.textBaseline="middle";c.font="800 24px system-ui,sans-serif";c.fillText(f.placa,w/2,h/2+4)},
    [[x+.45,.34,z-1.87],[x-.45,.34,z-1.87],[x-.45,.62,z-1.87],[x+.45,.62,z-1.87]],placasPat)});
  for(const n of NPCS)if(n.area==="patio"){solido(n.x,n.z,.5,.5);sombra(n.x,n.z,.6,.6)}
- cenaPat={...malhasCidade(cidade(X,Z)),moveis:malha(v),t_asfalto:malha(asf),sombras:malha(s),luzes:malha(luzes),brilho:malha(brilho),...ceuAberto()};solidosPat=solidos;
+ cenaPat={...malhasCidade(cidade(LOTE.patio)),moveis:malha(v),t_asfalto:malha(asf),sombras:malha(s),luzes:malha(luzes),brilho:malha(brilho),...ceuAberto()};solidosPat=solidos;
 }
 // caminhão saindo: vaga → corredor → centro → portão
 function parte_(f,vaga,atraso){
@@ -2478,9 +2507,14 @@ function camera(dt){
  cam.x=dentro(cam.x+(jog.x+sx*d-cam.x)*k,SALA.x-.2);cam.z=dentro(cam.z+(jog.z+sz*d-cam.z)*k,SALA.z-.2);const alto=area==="patio"?3.5+(alcance-d)*.4:area==="oficina"?Math.min(GALPAO.h-.3,3.5+(alcance-d)*.3):Math.min(SALA.h-.3,sentado?2.3+(alcance-d)*.35:2.75+(alcance-d)*.26);cam.y+=(alto-cam.y)*k;
 }
 // vista final: a de sempre, ou a do pátio (sem mexer na câmera do jogador)
+const noSofa=()=>area==="escritorio"&&senta.t>0&&senta.em===poiConfig.sofa.assento;
 function vista(){
- const frente=.8*(1-senta.t),olho=[cam.x,cam.y,cam.z],alvo=[jog.x-Math.sin(cam.yaw)*frente,1.15,jog.z-Math.cos(cam.yaw)*frente];
- const k=pano.t*pano.t*(3-2*pano.t);if(!k)return [olho,alvo];
+ const frente=.8+.9*senta.t,olho=[cam.x,cam.y,cam.z],alvo=[jog.x-Math.sin(cam.yaw)*frente,1.15,jog.z-Math.cos(cam.yaw)*frente];
+ const k=pano.t*pano.t*(3-2*pano.t);
+ // no sofá (encostado na parede) a vista passa a ser pelos olhos do personagem
+ if(!k&&noSofa()){const m=senta.t*senta.t*(3-2*senta.t),x=Math.sin(cam.yaw),z=Math.cos(cam.yaw),e=[jog.x,1.75,jog.z],a=[jog.x-x*3,1.25,jog.z-z*3];
+  return [olho.map((u,i)=>u+(e[i]-u)*m),alvo.map((u,i)=>u+(a[i]-u)*m)]}
+ if(!k)return [olho,alvo];
  const a=pano.yaw,d=22+M.hq*.6,po=[Math.sin(a)*d,14+M.hq*.5,18-Math.cos(a)*d],pa=[0,0,18];
  const meio=(u,v,i)=>u+(v-u)*k+(i===1?Math.sin(k*Math.PI)*3:0);
  return [olho.map((u,i)=>meio(u,po[i],i)),alvo.map((u,i)=>u+(pa[i]-u)*k)];
@@ -2527,11 +2561,10 @@ function render(agora){
  desenha(c3.cid,I);desenha(c3.t_asfalto_c,I,1,TEX.asfalto,undefined,true);desenha(c3.t_concreto_c,I,1,TEX.concreto,undefined,true);
  for(let k=0;k<3;k++)desenha(c3["f_"+k],I,1,TEX[(noite?"noite":"fach")+k],undefined,!noite);
  if(noite)desenha(c3.cidluz,I);
- // carros passando na rua (frente, fundo e direita)
- const L=lim(),fx=area==="patio";
- carrosRua.forEach((m,i)=>{const t=((agora/1000*(6+i)+i*37)%100)-50,ida=i%2?-1:1,lado=i<2;
-  const x=i===3?L.x+4.9:t*ida,z=i===3?t:(lado?1:-1)*(L.z+4.9+(lado&&escritorio?22:0))+(ida>0?.9:-.9);
-  desenha(m,mult(move(x,0,z),giraY(i===3?0:ida>0?Math.PI/2:-Math.PI/2)))});
+ // carros dando a volta no quarteirão: uma pista em cada sentido, sempre espaçados
+ const L=lim();
+ carrosRua.forEach((m,i)=>{const q=voltaRua(LOTE[area],i%2?6:3.8,agora/1000*6*(i%2?-1:1),i<2?0:.5);
+  desenha(m,mult(move(q.x,0,q.z),giraY(q.ang+(i%2?Math.PI:0))))});
  gl.uniform3fv(loc.amb,ambiente);gl.uniform1f(loc.forca,noite?area==="patio"?.5:1:0);
  desenha(c3.moveis,I);if(c3.ps)desenha(c3.ps,I);
  for(const [k,tx] of [["t_piso","piso"],["t_carpete","carpete"],["t_madeira","madeira"],["t_asfalto","asfalto"],["t_concreto","concreto"]])if(c3[k])desenha(c3[k],I,1,TEX[tx],undefined,true);
@@ -2547,7 +2580,7 @@ function render(agora){
   if(voo){const k=voo.t,x=jog.x+(voo.x-jog.x)*k,z=jog.z+(-4.7-jog.z)*k;desenha(papel,move(x,1.4+(0.55-1.4)*k+Math.sin(k*Math.PI)*1.1,z))}}
  const em=senta.em,sentado=senta.t,bebendo=cafe>0?Math.min(1,(2.2-cafe)*3,cafe*3):0;
  gl.uniform3fv(loc.amb,noite?[.5,.52,.72]:[1,1,1]);
- corpo(boneco,mult(move(jog.x,0,jog.z),giraY(jog.ang)),agora,jog.andando,jog.passo,sentado,em?em.baixa:-.22,bebendo);
+ if(!(noSofa()&&senta.t>.6))corpo(boneco,mult(move(jog.x,0,jog.z),giraY(jog.ang)),agora,jog.andando,jog.passo,sentado,em?em.baixa:-.22,bebendo);
  NPCS.forEach((n,i)=>{if((n.area||"escritorio")!==area)return;const olha=Math.hypot(n.x-jog.x,n.z-jog.z)<2.8?Math.atan2(jog.x-n.x,jog.z-n.z):n.ang;
   n.giro=(n.giro??n.ang)+dif(olha,n.giro??n.ang)*.08;corpo(n.corpo,mult(move(n.x,0,n.z),giraY(n.giro)),agora+i*900,0,0,0,0,0)});
  // rádio: luz verde e notas quando ligado, vermelha quando desligado
